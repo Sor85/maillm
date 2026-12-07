@@ -111,7 +111,7 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
 
   return (
     <div
-      className="rounded-2xl bg-card shadow-[0_-8px_32px_-12px_oklch(0.2_0.02_270/18%)] ai-border"
+      className="rounded-2xl bg-card shadow-[0_-8px_32px_-12px_oklch(0.2_0.02_270/22%)] ring-1 ring-border"
       onKeyDown={(e) => {
         if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault()
@@ -180,8 +180,8 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
           />
           {streaming && (
             <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-card px-2 py-0.5 text-[11px] shadow-sm ring-1 ring-border">
-              <span className="size-1.5 animate-pulse rounded-full ai-gradient" />
-              <span className="ai-text font-medium">生成中</span>
+              <span className="size-1.5 animate-pulse rounded-full bg-ai" />
+              <span className="text-ai font-medium">生成中</span>
             </span>
           )}
         </div>
@@ -195,8 +195,8 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
           </Button>
         ) : (
           <>
-            <Button size="sm" onClick={() => generate(false)} className="ai-gradient border-0 text-white hover:opacity-90">
-              <AISpark className="size-3.5 [&_path]:fill-white" />
+            <Button size="sm" onClick={() => generate(false)} variant="ai">
+              <AISpark className="size-3.5" />
               {text ? "重新生成" : "AI 生成"}
             </Button>
             {text.trim() && (

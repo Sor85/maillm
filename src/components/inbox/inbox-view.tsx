@@ -54,17 +54,11 @@ function EmptyDetail() {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center">
       <svg width="148" height="112" viewBox="0 0 148 112" aria-hidden>
-        <defs>
-          <linearGradient id="empty-ai" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="var(--ai-from)" />
-            <stop offset="1" stopColor="var(--ai-to)" />
-          </linearGradient>
-        </defs>
         <rect x="14" y="26" width="104" height="72" rx="14" fill="var(--muted)" stroke="var(--border)" />
         <path d="M22 36 66 66l44-30" fill="none" stroke="var(--border)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
         <rect x="30" y="14" width="104" height="72" rx="14" fill="var(--card)" stroke="var(--border)" />
         <path d="M38 24 82 54l44-30" fill="none" stroke="color-mix(in oklab, var(--foreground) 22%, transparent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx="128" cy="18" r="14" fill="url(#empty-ai)" />
+        <circle cx="128" cy="18" r="14" fill="var(--ai)" />
         <path
           fill="white"
           transform="translate(120 10) scale(0.67)"

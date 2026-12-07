@@ -61,7 +61,12 @@ function PresetGlyph({ preset, size = 36 }: { preset: MailPreset; size?: number 
   return (
     <span
       className="flex shrink-0 items-center justify-center rounded-xl text-white"
-      style={{ width: size, height: size, background: `linear-gradient(140deg, ${preset.brand}, color-mix(in oklab, ${preset.brand} 70%, black))` }}
+      // 品牌色与白色混合后的浅色渐变，亮度与发件人字母头像接近
+      style={{
+        width: size,
+        height: size,
+        background: `linear-gradient(140deg, color-mix(in oklab, ${preset.brand} 55%, white), color-mix(in oklab, ${preset.brand} 82%, white))`,
+      }}
     >
       {preset.id === "custom" ? (
         <IconDeviceDesktop className="size-[55%]" stroke={1.8} />
@@ -97,7 +102,7 @@ function ConnectionDiagram({ phase, check, form }: { phase: Phase; check: Check 
               <div className="relative h-[2px] flex-1 overflow-hidden rounded-full bg-border">
                 {state === "testing" && (
                   <motion.span
-                    className="absolute inset-y-0 w-1/3 rounded-full ai-gradient"
+                    className="absolute inset-y-0 w-1/3 rounded-full bg-ai"
                     initial={{ x: "-100%" }}
                     animate={{ x: "300%" }}
                     transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}

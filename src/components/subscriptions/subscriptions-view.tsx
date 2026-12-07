@@ -53,7 +53,7 @@ function Overview({ subs }: { subs?: Subscription[] }) {
 
   const segments = [
     { label: "已退订", n: done, color: "var(--status-good)" },
-    { label: "进行中", n: running, color: "var(--ai-via)" },
+    { label: "进行中", n: running, color: "var(--ai)" },
     { label: "需处理", n: failed, color: "var(--status-warning)" },
     { label: "未退订", n: pending, color: "color-mix(in oklab, var(--foreground) 14%, transparent)" },
   ]

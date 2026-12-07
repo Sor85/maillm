@@ -21,7 +21,6 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useAccounts } from "@/hooks/use-data"
 import { useIsClient } from "@/hooks/use-client"
 import { api } from "@/lib/fetcher"
-import { initials } from "@/lib/format"
 import { Logo } from "./logo"
 
 const NAV = [
@@ -130,7 +129,7 @@ export function AppRail() {
                 style={{ background: `var(--series-${(a.color % 8) + 1})` }}
                 aria-label={a.email}
               >
-                {initials(a.name || a.email)}
+                {[...(a.name || a.email).trim()][0]?.toUpperCase() ?? "?"}
                 {a.unread > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-background px-1 text-[9px] font-semibold text-foreground ring-1 ring-border">
                     {a.unread > 99 ? "99+" : a.unread}

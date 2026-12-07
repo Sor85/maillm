@@ -7,6 +7,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-ai: var(--ai);
+  --color-ai-soft: var(--ai-soft);
   --font-sans: var(--font-geist-sans), "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans), "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
@@ -55,7 +57,7 @@
   --card-foreground: oklch(0.2 0.02 270);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.2 0.02 270);
-  --primary: oklch(0.5 0.2 275);
+  --primary: oklch(0.24 0.018 270);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.955 0.008 270);
   --secondary-foreground: oklch(0.28 0.03 270);
@@ -66,7 +68,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.915 0.008 270);
   --input: oklch(0.9 0.01 270);
-  --ring: oklch(0.6 0.15 275);
+  --ring: oklch(0.55 0.02 270);
   --chart-1: #2a78d6;
   --chart-2: #eb6834;
   --chart-3: #1baf7a;
@@ -75,12 +77,12 @@
   --radius: 0.75rem;
   --sidebar: oklch(0.955 0.006 270);
   --sidebar-foreground: oklch(0.3 0.02 270);
-  --sidebar-primary: oklch(0.5 0.2 275);
+  --sidebar-primary: oklch(0.24 0.018 270);
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(1 0 0);
   --sidebar-accent-foreground: oklch(0.2 0.02 270);
   --sidebar-border: oklch(0.915 0.008 270);
-  --sidebar-ring: oklch(0.6 0.15 275);
+  --sidebar-ring: oklch(0.55 0.02 270);
 
   /* 分类色板（dataviz 参考色板，已验证 CVD 相邻对比），分类与色槽固定对应 */
   --series-1: #2a78d6;
@@ -97,6 +99,10 @@
   --status-warning: #fab219;
   --status-critical: #d03b3b;
 
+  /* AI 点缀色：单一紫罗兰，不使用渐变 */
+  --ai: oklch(0.54 0.2 288);
+  --ai-soft: oklch(0.955 0.03 288);
+  /* 渐变仅用于 AI 卡片的描边、光斑和星标，不用于文字与按钮 */
   --ai-from: oklch(0.62 0.2 300);
   --ai-via: oklch(0.58 0.2 268);
   --ai-to: oklch(0.7 0.14 215);
@@ -110,8 +116,8 @@
   --card-foreground: oklch(0.96 0.005 270);
   --popover: oklch(0.215 0.01 270);
   --popover-foreground: oklch(0.96 0.005 270);
-  --primary: oklch(0.68 0.16 275);
-  --primary-foreground: oklch(0.16 0.02 270);
+  --primary: oklch(0.94 0.006 270);
+  --primary-foreground: oklch(0.18 0.015 270);
   --secondary: oklch(0.26 0.012 270);
   --secondary-foreground: oklch(0.96 0.005 270);
   --muted: oklch(0.25 0.01 270);
@@ -121,7 +127,7 @@
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 9%);
   --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.6 0.14 275);
+  --ring: oklch(0.6 0.02 270);
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
@@ -129,12 +135,12 @@
   --chart-5: #d55181;
   --sidebar: oklch(0.13 0.008 270);
   --sidebar-foreground: oklch(0.85 0.01 270);
-  --sidebar-primary: oklch(0.68 0.16 275);
+  --sidebar-primary: oklch(0.94 0.006 270);
   --sidebar-primary-foreground: oklch(0.16 0.02 270);
   --sidebar-accent: oklch(0.22 0.012 270);
   --sidebar-accent-foreground: oklch(0.96 0.005 270);
   --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.6 0.14 275);
+  --sidebar-ring: oklch(0.6 0.02 270);
 
   --series-1: #3987e5;
   --series-2: #d95926;
@@ -146,6 +152,8 @@
   --series-8: #e66767;
   --series-other: #6f6e69;
 
+  --ai: oklch(0.74 0.14 288);
+  --ai-soft: oklch(0.27 0.045 288);
   --ai-from: oklch(0.7 0.17 300);
   --ai-via: oklch(0.68 0.16 268);
   --ai-to: oklch(0.78 0.12 215);
@@ -166,22 +174,25 @@
   }
 }
 
-@utility ai-gradient {
-  background-image: linear-gradient(120deg, var(--ai-from), var(--ai-via) 55%, var(--ai-to));
+/* AI 区块：浅紫底 + 发丝描边，替代渐变边框 */
+@utility ai-surface {
+  background-color: color-mix(in oklab, var(--ai-soft) 70%, var(--card));
+  /* 用 outline 画描边，避免与卡片投影的 box-shadow 互相覆盖 */
+  outline: 1px solid color-mix(in oklab, var(--ai) 22%, transparent);
+  outline-offset: -1px;
 }
 
-@utility ai-text {
-  background-image: linear-gradient(120deg, var(--ai-from), var(--ai-via) 55%, var(--ai-to));
-  background-clip: text;
-  -webkit-background-clip: text;
-  color: transparent;
-}
-
+/* AI 卡片：渐变发丝描边 */
 @utility ai-border {
   border: 1px solid transparent;
   background:
     linear-gradient(var(--card), var(--card)) padding-box,
     linear-gradient(120deg, color-mix(in oklab, var(--ai-from) 55%, transparent), color-mix(in oklab, var(--ai-via) 35%, transparent), color-mix(in oklab, var(--ai-to) 55%, transparent)) border-box;
+}
+
+/* AI 卡片角落的模糊光斑 */
+@utility ai-glow {
+  background-image: linear-gradient(120deg, var(--ai-from), var(--ai-via) 55%, var(--ai-to));
 }
 
 @utility panel {
@@ -198,7 +209,7 @@
 }
 
 @utility shimmer {
-  background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--ai-via) 18%, transparent), transparent);
+  background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--ai) 16%, transparent), transparent);
   background-size: 200% 100%;
   animation: shimmer 1.8s linear infinite;
 }

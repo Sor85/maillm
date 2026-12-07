@@ -116,7 +116,7 @@ function AccountCard({
           </>
         ) : (
           <>
-            <span className={cn("size-1.5 rounded-full", busy ? "animate-pulse bg-[var(--ai-via)]" : "bg-[var(--status-good)]")} />
+            <span className={cn("size-1.5 rounded-full", busy ? "animate-pulse bg-[var(--ai)]" : "bg-[var(--status-good)]")} />
             <span className="flex-1 text-muted-foreground">{busy ? "同步中…" : a.lastSyncAt ? `${ago(a.lastSyncAt)}同步` : "等待首次同步"}</span>
           </>
         )}

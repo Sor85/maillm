@@ -35,7 +35,8 @@ export function SenderAvatar({
           ? "var(--card)"
           : `linear-gradient(140deg, oklch(0.78 0.11 ${hue}), oklch(0.62 0.15 ${(hue + 40) % 360}))`,
         color: "white",
-        boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent)",
+        // 只给 favicon 头像描边：白底图标需要与卡片分界，字母头像的渐变底色自带边界
+        boxShadow: showImg ? "inset 0 0 0 1px color-mix(in oklab, var(--foreground) 8%, transparent)" : undefined,
       }}
     >
       {showImg ? (

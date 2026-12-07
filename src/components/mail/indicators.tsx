@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import { cn } from "cn"
 import { CATEGORY_MAP, categoryColor } from "@/lib/categories"
 import type { MailCategory } from "@/lib/db/schema"
@@ -128,18 +129,22 @@ export function Ring({
   )
 }
 
-export function AISpark({ className }: { className?: string }) {
+/** AI 标记：默认实色四角星（继承 currentColor）；gradient 仅用于 AI 卡片标题。 */
+export function AISpark({ className, gradient }: { className?: string; gradient?: boolean }) {
+  const id = `ai-spark-${React.useId().replace(/:/g, "")}`
   return (
-    <svg viewBox="0 0 24 24" className={cn("size-4", className)} aria-hidden>
-      <defs>
-        <linearGradient id="ai-spark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--ai-from)" />
-          <stop offset="0.55" stopColor="var(--ai-via)" />
-          <stop offset="1" stopColor="var(--ai-to)" />
-        </linearGradient>
-      </defs>
+    <svg viewBox="0 0 24 24" className={cn("size-4 text-ai", className)} aria-hidden>
+      {gradient && (
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="var(--ai-from)" />
+            <stop offset="0.55" stopColor="var(--ai-via)" />
+            <stop offset="1" stopColor="var(--ai-to)" />
+          </linearGradient>
+        </defs>
+      )}
       <path
-        fill="url(#ai-spark)"
+        fill={gradient ? `url(#${id})` : "currentColor"}
         d="M12 2.5c.4 0 .7.3.8.6l1.2 3.9a4 4 0 0 0 2.6 2.6l3.9 1.2a.8.8 0 0 1 0 1.6l-3.9 1.2a4 4 0 0 0-2.6 2.6l-1.2 3.9a.8.8 0 0 1-1.6 0l-1.2-3.9a4 4 0 0 0-2.6-2.6l-3.9-1.2a.8.8 0 0 1 0-1.6l3.9-1.2A4 4 0 0 0 10 7l1.2-3.9c.1-.3.4-.6.8-.6Z"
       />
     </svg>

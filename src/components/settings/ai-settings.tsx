@@ -39,7 +39,7 @@ const PROVIDERS: { id: Provider; label: string; color: string; model: string; ag
 function ProviderGlyph({ id, color }: { id: Provider; color: string }) {
   return (
     <span className="flex size-8 items-center justify-center rounded-lg text-white" style={{ background: color }}>
-      {id === "openai-compatible" ? <IconServer className="size-4" stroke={2} /> : <AISpark className="size-4 [&_path]:fill-white" />}
+      {id === "openai-compatible" ? <IconServer className="size-4" stroke={2} /> : <AISpark className="size-4 text-white" />}
     </span>
   )
 }

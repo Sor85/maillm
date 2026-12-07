@@ -30,18 +30,8 @@ function FlowIllustration() {
   const cy = H / 2
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full max-w-[520px]" aria-hidden>
-      <defs>
-        <linearGradient id="flow-ai" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="var(--ai-from)" />
-          <stop offset="0.55" stopColor="var(--ai-via)" />
-          <stop offset="1" stopColor="var(--ai-to)" />
-        </linearGradient>
-        <radialGradient id="flow-glow">
-          <stop offset="0" stopColor="var(--ai-via)" stopOpacity="0.35" />
-          <stop offset="1" stopColor="var(--ai-via)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx={cx} cy={cy} r={86} fill="url(#flow-glow)" />
+      <circle cx={cx} cy={cy} r={62} fill="none" stroke="var(--border)" />
+      <circle cx={cx} cy={cy} r={88} fill="none" stroke="var(--border)" strokeDasharray="2 5" />
       {inputs.map((p, i) => {
         const y = 28 + i * ((H - 56) / (inputs.length - 1))
         const d = `M 64 ${y} C ${cx - 70} ${y}, ${cx - 90} ${cy}, ${cx - 34} ${cy}`
@@ -96,12 +86,18 @@ function FlowIllustration() {
         transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
         style={{ transformOrigin: `${cx}px ${cy}px` }}
       >
-        <rect x={cx - 34} y={cy - 34} width={68} height={68} rx={20} fill="url(#flow-ai)" />
+        <rect x={cx - 34} y={cy - 34} width={68} height={68} rx={20} fill="var(--primary)" />
         <path
-          fill="white"
-          transform={`translate(${cx - 14} ${cy - 14}) scale(1.17)`}
-          d="M12 2.5c.4 0 .7.3.8.6l1.2 3.9a4 4 0 0 0 2.6 2.6l3.9 1.2a.8.8 0 0 1 0 1.6l-3.9 1.2a4 4 0 0 0-2.6 2.6l-1.2 3.9a.8.8 0 0 1-1.6 0l-1.2-3.9a4 4 0 0 0-2.6-2.6l-3.9-1.2a.8.8 0 0 1 0-1.6l3.9-1.2A4 4 0 0 0 10 7l1.2-3.9c.1-.3.4-.6.8-.6Z"
+          transform={`translate(${cx - 34} ${cy - 34}) scale(2.125)`}
+          d="M8.5 22.5V11.2a.7.7 0 0 1 1.1-.6L16 15.6l6.4-5a.7.7 0 0 1 1.1.6v11.3"
+          fill="none"
+          stroke="var(--primary-foreground)"
+          strokeWidth={2.4}
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
+        <circle cx={cx + 17} cy={cy - 17} r={8.5} fill="var(--primary)" />
+        <circle cx={cx + 17} cy={cy - 17} r={5.5} fill="var(--ai)" />
       </motion.g>
     </svg>
   )
@@ -111,11 +107,10 @@ export function Onboarding() {
   return (
     <ScrollArea className="min-h-0 flex-1">
       <div className="relative mx-auto flex max-w-[980px] flex-col items-center px-6 pt-14 pb-12 text-center">
-        <div className="pointer-events-none absolute top-0 left-1/2 h-72 w-[640px] -translate-x-1/2 rounded-full opacity-[0.12] blur-3xl ai-gradient" />
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="relative flex flex-col items-center">
           <Logo size={52} />
           <h1 className="mt-5 text-[30px] leading-tight font-semibold tracking-tight">
-            所有邮箱，<span className="ai-text">一个 AI 收件箱</span>
+            所有邮箱，<span className="text-ai">一个 AI 收件箱</span>
           </h1>
           <p className="mt-3 max-w-[520px] text-[14px] text-muted-foreground">
             通过 IMAP 接入 Gmail、Outlook、QQ、网易等邮箱。邮件在本地存储，AI 负责摘要、识别来源、退订广告和起草回复。

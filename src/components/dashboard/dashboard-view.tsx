@@ -105,8 +105,8 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
 
   return (
     <Tile ai className="col-span-full flex flex-col p-0 lg:col-span-2">
-      <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full opacity-[0.13] blur-3xl ai-gradient" />
-      <div className="pointer-events-none absolute -bottom-28 left-10 size-56 rounded-full opacity-[0.08] blur-3xl ai-gradient" />
+      <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full opacity-[0.13] blur-3xl ai-glow" />
+      <div className="pointer-events-none absolute -bottom-28 left-10 size-56 rounded-full opacity-[0.08] blur-3xl ai-glow" />
       <div className="relative flex items-start gap-4 px-6 pt-6">
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
@@ -185,7 +185,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
             <ul className="mt-3 space-y-1">
               {digest.todos.slice(0, 3).map((t, i) => (
                 <li key={i} className="flex items-start gap-2 text-[12.5px] leading-5">
-                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full ai-gradient" />
+                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-ai" />
                   <span className="min-w-0 flex-1 line-clamp-1">{t.text}</span>
                   {t.due && <span className="shrink-0 text-[11px] text-muted-foreground">{t.due.slice(5)}</span>}
                 </li>
@@ -218,7 +218,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
             </button>
           ))}
         </div>
-        <Button size="sm" onClick={() => generate()} disabled={busy} className="ai-gradient border-0 text-white hover:opacity-90">
+        <Button size="sm" onClick={() => generate()} disabled={busy} variant="ai">
           <IconRefresh className={cn(busy && "animate-spin")} />
           {digest ? "重新生成" : "生成简报"}
         </Button>
@@ -280,8 +280,8 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
       {items.map((it, i) => {
         const Icon = it.icon
         return (
-          <Tile key={it.label} delay={0.04 * (i + 1)} className="p-0">
-            <Link href={it.href} className="group flex items-center gap-3.5 px-4 py-3.5">
+          <Tile key={it.label} delay={0.04 * (i + 1)} className="flex p-0">
+            <Link href={it.href} className="group flex flex-1 items-center gap-3.5 px-4 py-3.5">
               <span
                 className="flex size-10 shrink-0 items-center justify-center rounded-xl"
                 style={{ color: it.color, background: `color-mix(in oklab, ${it.color} 13%, transparent)` }}
@@ -571,19 +571,19 @@ function QueueStrip({ stats }: { stats?: DashboardStats }) {
   return (
     <Tile delay={0.28} className="col-span-full flex flex-col p-0 sm:flex-row sm:items-stretch">
       <div className="flex flex-1 items-center gap-4 px-5 py-4">
-        <Ring value={progress} size={48} stroke={5} color="var(--ai-via)">
+        <Ring value={progress} size={48} stroke={5} color="var(--ai)">
           <AISpark className={cn("size-5", q?.running && "animate-pulse")} />
         </Ring>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] font-semibold">
-            {q?.running ? <span className="ai-text">AI 正在分析新邮件</span> : "AI 分析"}
+            {q?.running ? <span className="text-ai">AI 正在分析新邮件</span> : "AI 分析"}
           </div>
           <div className="text-[12px] text-muted-foreground">
             {t ? `${t.analyzed} / ${t.total} 封已完成摘要、分类与来源识别` : "加载中"}
             {q?.running && q.total > 0 && ` · 本轮 ${q.processed}/${q.total}`}
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
-            <motion.div className="h-full rounded-full ai-gradient" animate={{ width: `${progress * 100}%` }} />
+            <motion.div className="h-full rounded-full bg-ai" animate={{ width: `${progress * 100}%` }} />
           </div>
         </div>
       </div>

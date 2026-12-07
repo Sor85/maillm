@@ -79,7 +79,7 @@ function SourceTrace({ m, onSender }: { m: MessageDetail; onSender: () => void }
           {recognized && m.sourceName !== m.fromName && (
             <>
               <IconArrowRight className="size-3.5 shrink-0 text-muted-foreground" />
-              <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[12px] font-medium ring-1 ai-border">
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium ai-surface">
                 <AISpark className="size-3 shrink-0" />
                 <span className="truncate">{m.sourceName}</span>
               </span>
@@ -132,10 +132,10 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
 
   return (
     <div className="relative overflow-hidden rounded-2xl p-4 ai-border">
-      <div className="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full opacity-[0.1] blur-2xl ai-gradient" />
+      <div className="pointer-events-none absolute -top-16 -right-10 size-40 rounded-full opacity-[0.1] blur-2xl ai-glow" />
       <div className="relative mb-2.5 flex items-center gap-2">
-        <AISpark />
-        <span className="text-[12.5px] font-semibold ai-text">AI 摘要</span>
+        <AISpark gradient />
+        <span className="text-[12.5px] font-semibold text-ai">AI 摘要</span>
         {m.aiStatus === "done" && (
           <>
             <CategoryBadge category={m.category} className="ml-1" />
@@ -180,7 +180,7 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
             <ul className="grid gap-1.5 sm:grid-cols-2">
               {m.keyPoints.map((k, i) => (
                 <li key={i} className="flex items-start gap-2 rounded-lg bg-card/70 px-2.5 py-1.5 text-[12.5px] leading-5 ring-1 ring-border/60">
-                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--ai-via)]" />
+                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--ai)]" />
                   {k}
                 </li>
               ))}

@@ -30,8 +30,8 @@ const ORDER: UnsubscribeMethod[] = ["one-click", "mailto", "browser"]
 export type JobStatus = JobView["status"]
 
 export const STATUS_META: Record<JobStatus, { label: string; color: string }> = {
-  queued: { label: "排队中", color: "var(--ai-via)" },
-  running: { label: "退订中", color: "var(--ai-via)" },
+  queued: { label: "排队中", color: "var(--ai)" },
+  running: { label: "退订中", color: "var(--ai)" },
   success: { label: "已退订", color: "var(--status-good)" },
   failed: { label: "失败", color: "var(--status-critical)" },
   manual: { label: "需手动处理", color: "var(--status-warning)" },
@@ -92,7 +92,7 @@ export function MethodPipeline({
               >
                 {states[ORDER[i - 1]] === "error" && s !== "unavailable" && s !== "skipped" && (
                   <motion.div
-                    className="absolute inset-0 ai-gradient"
+                    className="absolute inset-0 bg-ai"
                     initial={{ scaleX: 0 }}
                     animate={{ scaleX: 1 }}
                     style={{ transformOrigin: "left" }}
@@ -106,7 +106,7 @@ export function MethodPipeline({
               className={cn(
                 "relative flex items-center justify-center rounded-full",
                 sm ? "size-6" : "h-7 gap-1.5 pr-2.5 pl-2",
-                s === "active" && "ai-border"
+                s === "active" && "ai-surface"
               )}
               style={{
                 color,
@@ -138,7 +138,7 @@ export function MethodPipeline({
 const STEP_ICON: Record<UnsubscribeStep["kind"], { icon: typeof IconInfoCircle; color: string }> = {
   info: { icon: IconInfoCircle, color: "var(--muted-foreground)" },
   action: { icon: IconPointer, color: "var(--series-1)" },
-  thought: { icon: IconBulb, color: "var(--ai-from)" },
+  thought: { icon: IconBulb, color: "var(--ai)" },
   success: { icon: IconCheck, color: "var(--status-good)" },
   error: { icon: IconX, color: "var(--status-critical)" },
 }
@@ -211,10 +211,10 @@ export function JobTimeline({ job }: { job: JobView }) {
         {running && (
           <li className="flex items-center gap-3">
             <span className="relative flex size-[23px] items-center justify-center">
-              <span className="absolute inset-0 animate-ping rounded-full ai-gradient opacity-30" />
+              <span className="absolute inset-0 animate-ping rounded-full bg-ai opacity-30" />
               <AISpark className="relative size-4" />
             </span>
-            <span className="text-[13px] ai-text font-medium">
+            <span className="text-[13px] text-ai font-medium">
               {job.status === "queued" ? "等待开始…" : "AI 正在处理…"}
             </span>
           </li>
@@ -247,7 +247,7 @@ export function JobStatusPill({ status, className }: { status: JobStatus; classN
     >
       {running && <span className="absolute inset-0 shimmer" />}
       {Icon ? <Icon className="relative size-3.5" stroke={2.2} /> : <AISpark className="relative size-3.5" />}
-      <span className={cn("relative", running && "ai-text")}>{meta.label}</span>
+      <span className={cn("relative", running && "text-ai")}>{meta.label}</span>
     </span>
   )
 }
