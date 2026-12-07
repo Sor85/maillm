@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ActivePill } from "@/components/ui/active-pill"
+import { Section } from "./settings-section"
 
 const MODES: { id: RemoteImageMode; label: string; description: string; icon: typeof IconPhoto }[] = [
   {
@@ -32,18 +33,6 @@ const MODES: { id: RemoteImageMode; label: string; description: string; icon: ty
     icon: IconPhoto,
   },
 ]
-
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-4 border-b py-6 last:border-0 md:grid-cols-[220px_1fr]">
-      <div>
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
-        {description && <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{description}</p>}
-      </div>
-      <div className="min-w-0 space-y-3">{children}</div>
-    </section>
-  )
-}
 
 /** 阅读与隐私设置：远程图片加载策略与可信发件人名单，修改即时保存。 */
 export function ReadingSettings() {

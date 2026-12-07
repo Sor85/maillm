@@ -197,67 +197,83 @@ export function SettingsView() {
         icon={<IconSettings className="size-[18px]" stroke={1.75} />}
         actions={<div ref={setActionsSlot} className="flex items-center gap-2" />}
       />
-      <div className="flex shrink-0 gap-1 border-b px-6">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            className={cn("relative flex h-10 items-center gap-2 px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground", tab === t.id && "font-medium text-foreground")}
-          >
-            <t.icon className="size-4" stroke={1.8} />
-            {t.label}
-            {t.badge ? <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">{t.badge}</span> : null}
-            {t.dot && <span className="size-1.5 rounded-full bg-[var(--status-warning)]" />}
-            {tab === t.id && <ActivePill layoutId="settings-tab" dep={tab} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
-          </button>
-        ))}
-      </div>
+      {/* 宽屏左侧竖向导航、右侧内容；窄屏导航收为顶部横向一行 */}
+      <div className="flex min-h-0 flex-1 flex-col border-t md:flex-row">
+        <nav aria-label="设置分类" className="flex shrink-0 flex-wrap gap-1 border-b px-4 py-2 md:w-[208px] md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:bg-muted/30 md:px-3 md:py-4">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-current={tab === t.id ? "page" : undefined}
+              className={cn(
+                "relative flex h-8 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] whitespace-nowrap text-foreground/75 transition-colors hover:text-foreground",
+                tab === t.id && "font-medium text-foreground"
+              )}
+            >
+              {tab === t.id && (
+                <ActivePill
+                  layoutId="settings-tab"
+                  dep={tab}
+                  className="absolute inset-0 rounded-lg bg-card shadow-[var(--panel-shadow)] ring-1 ring-border"
+                  transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                />
+              )}
+              <span className="relative flex min-w-0 flex-1 items-center gap-2.5">
+                <t.icon className="size-4 shrink-0 text-muted-foreground" stroke={1.8} />
+                {t.label}
+                {t.badge ? <span className="ml-auto rounded-full bg-muted px-1.5 text-[11px] tabular-nums">{t.badge}</span> : null}
+                {t.dot && <span className="ml-auto size-1.5 rounded-full bg-[var(--status-warning)]" />}
+              </span>
+            </button>
+          ))}
+        </nav>
 
-      <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto max-w-[1080px] px-6">
-          {tab === "accounts" ? (
-            <div className="py-6">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {!accounts
-                  ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-[190px] rounded-2xl" />)
-                  : accounts.map((a) => (
-                      <AccountCard
-                        key={a.id}
-                        a={a}
-                        syncing={syncing === a.id}
-                        onSync={() => sync(a)}
-                        onEdit={() => openDialog(a)}
-                        onDelete={() => setRemoving(a)}
-                      />
-                    ))}
-                <button
-                  type="button"
-                  onClick={() => openDialog(null)}
-                  className="group flex min-h-[190px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed text-muted-foreground transition hover:border-primary/40 hover:bg-accent/40 hover:text-foreground"
-                >
-                  <span className="flex size-11 items-center justify-center rounded-2xl bg-muted transition group-hover:scale-105 group-hover:bg-primary group-hover:text-primary-foreground">
-                    <IconPlus className="size-5" />
-                  </span>
-                  <span className="text-[13px] font-medium">添加邮箱</span>
-                  <span className="text-[11.5px]">Gmail · Outlook · QQ · 网易 · iCloud · IMAP</span>
-                </button>
+        <ScrollArea className="min-h-0 min-w-0 flex-1">
+          <div className="max-w-[1080px] px-8">
+            {tab === "accounts" ? (
+              <div className="py-6">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {!accounts
+                    ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-[190px] rounded-2xl" />)
+                    : accounts.map((a) => (
+                        <AccountCard
+                          key={a.id}
+                          a={a}
+                          syncing={syncing === a.id}
+                          onSync={() => sync(a)}
+                          onEdit={() => openDialog(a)}
+                          onDelete={() => setRemoving(a)}
+                        />
+                      ))}
+                  <button
+                    type="button"
+                    onClick={() => openDialog(null)}
+                    className="group flex min-h-[190px] flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed text-muted-foreground transition hover:border-primary/40 hover:bg-accent/40 hover:text-foreground"
+                  >
+                    <span className="flex size-11 items-center justify-center rounded-2xl bg-muted transition group-hover:scale-105 group-hover:bg-primary group-hover:text-primary-foreground">
+                      <IconPlus className="size-5" />
+                    </span>
+                    <span className="text-[13px] font-medium">添加邮箱</span>
+                    <span className="text-[11.5px]">Gmail · Outlook · QQ · 网易 · iCloud · IMAP</span>
+                  </button>
+                </div>
+                <p className="mt-5 text-[12px] leading-5 text-muted-foreground">
+                  首次添加会同步收件箱最近的邮件，之后每 5 分钟自动增量同步（环境变量 MAILLM_SYNC_INTERVAL_MINUTES 可调整）。已读、标记状态会回写到邮件服务器。
+                </p>
               </div>
-              <p className="mt-5 text-[12px] leading-5 text-muted-foreground">
-                首次添加会同步收件箱最近的邮件，之后每 5 分钟自动增量同步（环境变量 MAILLM_SYNC_INTERVAL_MINUTES 可调整）。已读、标记状态会回写到邮件服务器。
-              </p>
-            </div>
-          ) : tab === "ai" ? (
-            <AISettingsForm actionsSlot={actionsSlot} />
-          ) : tab === "categories" ? (
-            <CategorySettings />
-          ) : tab === "reading" ? (
-            <ReadingSettings />
-          ) : (
-            <AboutSettings />
-          )}
-        </div>
-      </ScrollArea>
+            ) : tab === "ai" ? (
+              <AISettingsForm actionsSlot={actionsSlot} />
+            ) : tab === "categories" ? (
+              <CategorySettings />
+            ) : tab === "reading" ? (
+              <ReadingSettings />
+            ) : (
+              <AboutSettings />
+            )}
+          </div>
+        </ScrollArea>
+      </div>
 
       <AccountDialog
         key={dialog.key}

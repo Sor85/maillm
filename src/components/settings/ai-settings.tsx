@@ -30,6 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
 import { ActivePill } from "@/components/ui/active-pill"
 import { ModelCombobox, type ModelOption } from "./model-combobox"
+import { Section } from "./settings-section"
 
 type Provider = AIPublicSettings["provider"]
 
@@ -91,18 +92,6 @@ function UsageMap({ model, agentModel }: { model: string; agentModel: string }) 
         )
       })}
     </div>
-  )
-}
-
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-4 border-b py-6 last:border-0 md:grid-cols-[220px_1fr]">
-      <div>
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
-        {description && <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{description}</p>}
-      </div>
-      <div className="min-w-0 space-y-3">{children}</div>
-    </section>
   )
 }
 
@@ -274,11 +263,11 @@ export function AISettingsForm({ actionsSlot }: { actionsSlot?: HTMLElement | nu
         <p className="text-[12px] text-muted-foreground">{provider.hint}</p>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
             <Label htmlFor="ai-base">Base URL{v.provider !== "openai-compatible" && <span className="font-normal text-muted-foreground">（可选，用于代理）</span>}</Label>
             <Input id="ai-base" value={v.baseURL} onChange={(e) => set("baseURL", e.target.value)} placeholder={provider.baseURL || "使用默认地址"} className="font-mono text-[12.5px]" />
           </div>
-          <div className="space-y-1.5 sm:col-span-2">
+          <div className="space-y-1.5">
             <Label htmlFor="ai-key">API Key</Label>
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -322,22 +311,24 @@ export function AISettingsForm({ actionsSlot }: { actionsSlot?: HTMLElement | nu
       />
 
       <Section title="行为">
-        <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
-          <AISpark className="mt-0.5 size-5 shrink-0" />
-          <span className="flex-1">
-            <span className="block text-[13px] font-medium">自动分析新邮件</span>
-            <span className="block text-[12px] text-muted-foreground">同步后自动生成摘要、识别来源、分类并判断是否为广告</span>
-          </span>
-          <Switch checked={v.autoAnalyze} onCheckedChange={(c) => set("autoAnalyze", c)} />
-        </label>
-        <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
-          <IconMailOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" stroke={1.8} />
-          <span className="flex-1">
-            <span className="block text-[13px] font-medium">退订 Agent 读取页面截图</span>
-            <span className="block text-[12px] text-muted-foreground">把退订页截图发送给模型辅助判断，需要模型支持图片输入</span>
-          </span>
-          <Switch checked={v.agentVision} onCheckedChange={(c) => set("agentVision", c)} />
-        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+            <AISpark className="mt-0.5 size-5 shrink-0" />
+            <span className="flex-1">
+              <span className="block text-[13px] font-medium">自动分析新邮件</span>
+              <span className="block text-[12px] text-muted-foreground">同步后自动生成摘要、识别来源、分类并判断是否为广告</span>
+            </span>
+            <Switch checked={v.autoAnalyze} onCheckedChange={(c) => set("autoAnalyze", c)} />
+          </label>
+          <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+            <IconMailOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" stroke={1.8} />
+            <span className="flex-1">
+              <span className="block text-[13px] font-medium">退订 Agent 读取页面截图</span>
+              <span className="block text-[12px] text-muted-foreground">把退订页截图发送给模型辅助判断，需要模型支持图片输入</span>
+            </span>
+            <Switch checked={v.agentVision} onCheckedChange={(c) => set("agentVision", c)} />
+          </label>
+        </div>
         <div className="flex items-center gap-3">
           <Label htmlFor="ai-lang" className="w-24 shrink-0">输出语言</Label>
           <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} className="max-w-[200px]" />

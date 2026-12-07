@@ -3,6 +3,7 @@
 import * as React from "react"
 import pkg from "../../../package.json"
 import { Logo } from "@/components/shell/logo"
+import { Section } from "./settings-section"
 
 const deps = pkg.dependencies as Record<string, string>
 const ver = (name: string) => deps[name]?.replace(/^[\^~]/, "")
@@ -19,18 +20,6 @@ const STACK: { name: string; pkg: string; role: string }[] = [
   { name: "Playwright", pkg: "playwright", role: "退订浏览器" },
   { name: "Motion", pkg: "motion", role: "动画" },
 ]
-
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-4 border-b py-6 last:border-0 md:grid-cols-[220px_1fr]">
-      <div>
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
-        {description && <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{description}</p>}
-      </div>
-      <div className="min-w-0 space-y-3">{children}</div>
-    </section>
-  )
-}
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (

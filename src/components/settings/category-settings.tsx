@@ -23,21 +23,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Section } from "./settings-section"
 
 type Draft = Omit<Category, "id">
 type DeleteThen = "other" | "reanalyze"
-
-function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
-  return (
-    <section className="grid gap-4 border-b py-6 last:border-0 md:grid-cols-[220px_1fr]">
-      <div>
-        <h3 className="text-[13.5px] font-semibold">{title}</h3>
-        {description && <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{description}</p>}
-      </div>
-      <div className="min-w-0 space-y-3">{children}</div>
-    </section>
-  )
-}
 
 /** 分类变更会影响列表筛选、统计与简报，统一刷新全部 SWR 缓存。 */
 function refreshAll() {
@@ -80,19 +69,21 @@ export function CategorySettings() {
   return (
     <div>
       <Section title="分类" description="AI 依据每个分类的判定说明，为邮件选择最匹配的一项。「其他」是兜底分类，不能删除。">
-        <ul className="divide-y overflow-hidden rounded-xl ring-1 ring-border/70">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((c) => (
-            <li key={c.id} className="group flex items-start gap-3 bg-card/50 px-3.5 py-3">
+            <li key={c.id} className="flex items-start gap-2.5 rounded-xl bg-muted/40 py-2.5 pr-1.5 pl-3 ring-1 ring-border/60">
               <span className="mt-1 size-3 shrink-0 rounded-[4px]" style={{ background: slotColor(c.color) }} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] leading-5 font-medium">{c.label}</span>
-                  {c.id === FALLBACK_CATEGORY && <span className="rounded bg-muted px-1 text-[10.5px] leading-4 text-muted-foreground">兜底</span>}
-                  <span className="text-[11.5px] text-muted-foreground tabular-nums">{counts.get(c.id) ?? 0} 封</span>
+                  <span className="truncate text-[13px] leading-5 font-medium">{c.label}</span>
+                  {c.id === FALLBACK_CATEGORY && <span className="shrink-0 rounded bg-muted px-1 text-[10.5px] leading-4 text-muted-foreground">兜底</span>}
+                  <span className="shrink-0 text-[11.5px] text-muted-foreground tabular-nums">{counts.get(c.id) ?? 0} 封</span>
                 </div>
-                <p className="mt-0.5 line-clamp-2 text-[12px] leading-5 text-muted-foreground">{c.description}</p>
+                <p className="mt-0.5 line-clamp-2 min-h-10 text-[12px] leading-5 text-muted-foreground" title={c.description}>
+                  {c.description}
+                </p>
               </div>
-              <div className="flex shrink-0 items-center gap-0.5">
+              <div className="-mt-0.5 flex shrink-0 items-center">
                 <Button variant="ghost" size="icon-sm" aria-label={`编辑${c.label}`} onClick={() => openEditor(c)}>
                   <IconPencil />
                 </Button>
@@ -104,11 +95,17 @@ export function CategorySettings() {
               </div>
             </li>
           ))}
+          <li>
+            <button
+              type="button"
+              onClick={() => openEditor(null)}
+              className="flex size-full min-h-[72px] items-center justify-center gap-1.5 rounded-xl border-2 border-dashed text-[13px] text-muted-foreground transition hover:border-primary/40 hover:bg-accent/40 hover:text-foreground"
+            >
+              <IconPlus className="size-4" />
+              新增分类
+            </button>
+          </li>
         </ul>
-        <Button variant="outline" size="sm" onClick={() => openEditor(null)}>
-          <IconPlus />
-          新增分类
-        </Button>
       </Section>
 
       <Section title="重新分类" description="修改分类后，已分析的邮件保持原有分类，新邮件按最新分类判定。">
