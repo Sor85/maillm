@@ -32,17 +32,26 @@ export function CategoryBadge({ category, className }: { category?: string | nul
 }
 
 /** 五格重要度条：按 importance 点亮，4 以上用强调色。 */
-export function ImportanceMeter({ value, className }: { value?: number | null; className?: string }) {
+/** 重要度信号条；compact 用于邮件列表行内，与文字基线对齐 */
+export function ImportanceMeter({
+  value,
+  compact,
+  className,
+}: {
+  value?: number | null
+  compact?: boolean
+  className?: string
+}) {
   if (!value) return null
   const hot = value >= 4
   return (
-    <span className={cn("inline-flex items-end gap-[2px]", className)} title={`重要度 ${value}/5`}>
+    <span className={cn("inline-flex items-end", compact ? "gap-px" : "gap-[2px]", className)} title={`重要度 ${value}/5`}>
       {[1, 2, 3, 4, 5].map((i) => (
         <span
           key={i}
-          className="w-[3px] rounded-full transition-colors"
+          className={cn("rounded-full transition-colors", compact ? "w-[2px]" : "w-[3px]")}
           style={{
-            height: 4 + i * 2,
+            height: compact ? 2 + i * 1.6 : 4 + i * 2,
             background:
               i <= value
                 ? hot

@@ -69,6 +69,17 @@ function MessageRow({
           <span className={cn("min-w-0 flex-1 truncate text-[13px]", m.seen ? "text-foreground/80" : "font-semibold")}>{name}</span>
           {m.flagged && <IconFlagFilled className="size-3 shrink-0 text-[var(--series-2)]" />}
           {m.hasAttachments && <IconPaperclip className="size-3.5 shrink-0 text-muted-foreground" />}
+          {/* 分类、广告、重要度并入首行，不再单独占一行 */}
+          {m.isAd && (
+            <IconSpeakerphone className="size-3 shrink-0 text-[var(--series-2)]" aria-label="广告" />
+          )}
+          {cat && (
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+              <span className="size-1.5 rounded-full" style={{ background: categoryColor(cat.id) }} />
+              {cat.label}
+            </span>
+          )}
+          <ImportanceMeter value={m.importance} compact className="shrink-0" />
           <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{shortTime(m.date)}</span>
         </div>
         <div className={cn("mt-0.5 truncate text-[12.5px]", m.seen ? "text-foreground/70" : "font-medium text-foreground")}>
@@ -86,23 +97,6 @@ function MessageRow({
             <span className="line-clamp-2">{m.snippet}</span>
           )}
         </div>
-        {(cat || m.importance || m.isAd) && (
-          <div className="mt-1.5 flex items-center gap-2">
-            {cat && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                <span className="size-1.5 rounded-full" style={{ background: categoryColor(cat.id) }} />
-                {cat.label}
-              </span>
-            )}
-            {m.isAd && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--series-2)]">
-                <IconSpeakerphone className="size-3" />
-                广告
-              </span>
-            )}
-            <ImportanceMeter value={m.importance} className="ml-auto" />
-          </div>
-        )}
       </div>
     </button>
   )
