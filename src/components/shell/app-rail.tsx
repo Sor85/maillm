@@ -17,6 +17,7 @@ import {
   IconMoon,
 } from "@tabler/icons-react"
 import { cn } from "cn"
+import { AccountAvatar } from "@/components/mail/account-avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useAccounts } from "@/hooks/use-data"
 import { useIsClient } from "@/hooks/use-client"
@@ -125,18 +126,18 @@ export function AppRail() {
             <TooltipTrigger asChild>
               <Link
                 href={`/inbox?account=${a.id}`}
-                className="relative flex size-9 items-center justify-center rounded-full text-[12px] font-semibold text-white transition-transform hover:scale-105"
-                style={{ background: `var(--series-${(a.color % 8) + 1})` }}
+                className="relative block rounded-full transition-transform hover:scale-105"
                 aria-label={a.email}
               >
-                {[...(a.name || a.email).trim()][0]?.toUpperCase() ?? "?"}
+                <AccountAvatar name={a.name} email={a.email} provider={a.provider} size={40} />
                 {a.unread > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-background px-1 text-[9px] font-semibold text-foreground ring-1 ring-border">
+                  <span className="absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-background px-1 text-[9px] font-semibold text-foreground ring-1 ring-border">
                     {a.unread > 99 ? "99+" : a.unread}
                   </span>
                 )}
+                {/* 右下角已被服务商徽标占用，同步错误标记放在左下角 */}
                 {a.lastError && (
-                  <span className="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-destructive ring-2 ring-sidebar" />
+                  <span className="absolute bottom-0.5 left-0 size-2.5 rounded-full bg-destructive ring-2 ring-sidebar" />
                 )}
               </Link>
             </TooltipTrigger>

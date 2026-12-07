@@ -8,6 +8,19 @@ export interface MailPreset {
   brand: string
 }
 
+// 服务商原版 logo，存放在 public/provider-logos；网易 163 与 126 共用同一标志
+export const PROVIDER_LOGOS: Record<string, { src: string; full?: boolean }> = {
+  gmail: { src: "/provider-logos/gmail.svg" },
+  outlook: { src: "/provider-logos/outlook.svg" },
+  qq: { src: "/provider-logos/qq.png" },
+  "163": { src: "/provider-logos/netease.png" },
+  "126": { src: "/provider-logos/netease.png" },
+  icloud: { src: "/provider-logos/icloud.png" },
+  // Yahoo 标志本身是紫色方块，铺满图标块
+  yahoo: { src: "/provider-logos/yahoo.png", full: true },
+  aliyun: { src: "/provider-logos/aliyun.png" },
+}
+
 export const MAIL_PRESETS: MailPreset[] = [
   {
     id: "gmail",

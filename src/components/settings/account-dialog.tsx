@@ -18,7 +18,7 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CUSTOM_PRESET, MAIL_PRESETS, presetById, presetFor, type MailPreset } from "@/lib/mail/presets"
+import { CUSTOM_PRESET, MAIL_PRESETS, PROVIDER_LOGOS, presetById, presetFor, type MailPreset } from "@/lib/mail/presets"
 import { connectionHint, type ConnectionHint } from "@/lib/mail/hints"
 import { api } from "@/lib/fetcher"
 import type { AccountSummary, Serialized } from "@/hooks/use-data"
@@ -59,19 +59,6 @@ function fromPreset(p: MailPreset, prev?: Partial<Form>): Form {
     smtpPort: p.smtp.port,
     smtpSecure: p.smtp.secure,
   }
-}
-
-// 服务商原版 logo，存放在 public/provider-logos；网易 163 与 126 共用同一标志
-const PROVIDER_LOGOS: Record<string, { src: string; full?: boolean }> = {
-  gmail: { src: "/provider-logos/gmail.svg" },
-  outlook: { src: "/provider-logos/outlook.svg" },
-  qq: { src: "/provider-logos/qq.png" },
-  "163": { src: "/provider-logos/netease.png" },
-  "126": { src: "/provider-logos/netease.png" },
-  icloud: { src: "/provider-logos/icloud.png" },
-  // Yahoo 标志本身是紫色方块，铺满图标块
-  yahoo: { src: "/provider-logos/yahoo.png", full: true },
-  aliyun: { src: "/provider-logos/aliyun.png" },
 }
 
 /** 服务商图标：白底方块内放原版 logo，深色主题下保持白底以保证 logo 原色可辨。 */
