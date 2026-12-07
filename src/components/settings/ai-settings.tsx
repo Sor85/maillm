@@ -32,17 +32,37 @@ import { ModelCombobox, type ModelOption } from "./model-combobox"
 
 type Provider = AIPublicSettings["provider"]
 
-const PROVIDERS: { id: Provider; label: string; color: string; model: string; agent: string; baseURL: string; hint: string }[] = [
-  { id: "openai", label: "OpenAI", color: "#10a37f", model: "gpt-5-mini", agent: "gpt-5", baseURL: "https://api.openai.com/v1", hint: "官方 API，Base URL 可留空" },
-  { id: "anthropic", label: "Anthropic", color: "#d97757", model: "claude-haiku-5-5", agent: "claude-sonnet-5-5", baseURL: "https://api.anthropic.com/v1", hint: "Claude 系列模型" },
-  { id: "google", label: "Google", color: "#4285f4", model: "gemini-2.5-flash", agent: "gemini-2.5-pro", baseURL: "", hint: "Gemini 系列模型" },
-  { id: "openai-compatible", label: "兼容接口", color: "#7c3aed", model: "", agent: "", baseURL: "https://api.example.com/v1", hint: "DeepSeek、通义、Ollama、自建网关等 OpenAI 兼容服务，需填写 Base URL" },
+const PROVIDERS: { id: Provider; label: string; model: string; agent: string; baseURL: string; hint: string }[] = [
+  { id: "openai", label: "OpenAI", model: "gpt-5-mini", agent: "gpt-5", baseURL: "https://api.openai.com/v1", hint: "官方 API，Base URL 可留空" },
+  { id: "anthropic", label: "Anthropic", model: "claude-haiku-5-5", agent: "claude-sonnet-5-5", baseURL: "https://api.anthropic.com/v1", hint: "Claude 系列模型" },
+  { id: "google", label: "Google", model: "gemini-2.5-flash", agent: "gemini-2.5-pro", baseURL: "", hint: "Gemini 系列模型" },
+  { id: "openai-compatible", label: "兼容接口", model: "", agent: "", baseURL: "https://api.example.com/v1", hint: "DeepSeek、通义、Ollama、自建网关等 OpenAI 兼容服务，需填写 Base URL" },
 ]
 
-function ProviderGlyph({ id, color }: { id: Provider; color: string }) {
+// 服务商原版 logo，存放在 public/ai-logos；兼容接口不对应具体品牌，使用服务器图标。
+// OpenAI 的 SVG 画布四周留白较多，放大后与其他 logo 视觉大小一致
+const PROVIDER_LOGOS: Partial<Record<Provider, { src: string; size: string }>> = {
+  openai: { src: "/ai-logos/openai.svg", size: "size-[82%]" },
+  anthropic: { src: "/ai-logos/anthropic.svg", size: "size-[56%]" },
+  google: { src: "/ai-logos/gemini.svg", size: "size-[60%]" },
+}
+
+/** 服务商图标：白底方块内放原版 logo，深色主题下保持白底以保证 logo 原色可辨。 */
+function ProviderGlyph({ id }: { id: Provider }) {
+  const logo = PROVIDER_LOGOS[id]
   return (
-    <span className="flex size-8 items-center justify-center rounded-lg text-white" style={{ background: color }}>
-      {id === "openai-compatible" ? <IconServer className="size-4" stroke={2} /> : <AISpark className="size-4 text-white" />}
+    <span
+      className={cn(
+        "flex size-8 items-center justify-center rounded-lg ring-1 ring-inset",
+        logo ? "bg-white ring-black/8" : "bg-muted text-muted-foreground ring-border"
+      )}
+    >
+      {logo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo.src} alt="" className={cn("object-contain", logo.size)} />
+      ) : (
+        <IconServer className="size-4" stroke={2} />
+      )}
     </span>
   )
 }
@@ -210,7 +230,7 @@ export function AISettingsForm() {
                   active ? "bg-card shadow-[var(--panel-shadow)] ring-primary/60" : "bg-muted/40 ring-border/70 hover:bg-card"
                 )}
               >
-                <ProviderGlyph id={p.id} color={p.color} />
+                <ProviderGlyph id={p.id} />
                 <span className="text-[13px] font-medium">{p.label}</span>
                 {active && (
                   <ActivePill layoutId="provider-check" dep={v.provider} className="absolute top-2.5 right-2.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
