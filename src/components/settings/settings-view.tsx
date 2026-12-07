@@ -8,6 +8,7 @@ import { mutate as globalMutate } from "swr"
 import {
   IconAlertTriangle,
   IconDots,
+  IconInfoCircle,
   IconMail,
   IconPencil,
   IconPlus,
@@ -41,6 +42,7 @@ import { ActivePill } from "@/components/ui/active-pill"
 import { AccountDialog, PresetGlyph } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
+import { AboutSettings } from "./about-settings"
 
 type Account = Serialized<AccountSummary>
 
@@ -129,14 +131,14 @@ function AccountCard({
   )
 }
 
-type Tab = "accounts" | "ai" | "reading"
+type Tab = "accounts" | "ai" | "reading" | "about"
 
 export function SettingsView() {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
   const raw = sp.get("tab")
-  const tab: Tab = raw === "ai" || raw === "reading" ? raw : "accounts"
+  const tab: Tab = raw === "ai" || raw === "reading" || raw === "about" ? raw : "accounts"
   const { data: accounts, mutate } = useAccounts()
   const { data: ai } = useAISettings()
   const [dialog, setDialog] = React.useState<{ open: boolean; account: Account | null; key: number }>({ open: sp.get("add") === "1", account: null, key: 0 })
@@ -180,6 +182,7 @@ export function SettingsView() {
     { id: "accounts" as const, label: "邮箱账户", icon: IconMail, badge: accounts?.length },
     { id: "ai" as const, label: "AI 服务", icon: null, dot: ai && !ai.configured },
     { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
+    { id: "about" as const, label: "关于", icon: IconInfoCircle },
   ]
 
   return (
@@ -242,8 +245,10 @@ export function SettingsView() {
             </div>
           ) : tab === "ai" ? (
             <AISettingsForm actionsSlot={actionsSlot} />
-          ) : (
+          ) : tab === "reading" ? (
             <ReadingSettings />
+          ) : (
+            <AboutSettings />
           )}
         </div>
       </ScrollArea>
