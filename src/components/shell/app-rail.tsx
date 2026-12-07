@@ -15,6 +15,7 @@ import {
   IconRefresh,
   IconSun,
   IconMoon,
+  IconLogout,
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { AccountAvatar } from "@/components/mail/account-avatar"
@@ -79,6 +80,13 @@ export function AppRail() {
     } finally {
       setSyncing(false)
     }
+  }
+
+  async function logout() {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => {})
+    // 整页跳转以清空 SWR 与路由缓存，退出后不残留已登录时的数据
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign("/login")
   }
 
   return (
@@ -165,6 +173,9 @@ export function AppRail() {
           ) : (
             <IconMoon className="size-[19px]" stroke={1.75} />
           )}
+        </RailButton>
+        <RailButton label="退出登录" onClick={logout}>
+          <IconLogout className="size-[19px]" stroke={1.75} />
         </RailButton>
       </div>
     </aside>

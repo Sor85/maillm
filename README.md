@@ -13,7 +13,7 @@
 | 一键退订 | 逐级尝试：RFC 8058 标准一键退订 → mailto 退订邮件 → AI 驱动的后台浏览器（Playwright）打开退订页并操作；全过程有步骤时间线与截图 |
 | AI 回复 | 选择语气、填写要点，流式生成回复；可润色已有草稿，编辑后从对应邮箱发送并保持会话线索 |
 
-邮件正文在禁用脚本的沙箱 iframe 中渲染，默认拦截远程图片（追踪像素）。邮箱密码与 API Key 使用 AES-256-GCM 加密存储。
+全部页面与接口需登录访问：密码取自 `MAILLM_PASSWORD`，未设置时首次访问强制设置（scrypt 哈希存储），之后可在「设置 → 安全」修改，修改后其他设备的登录失效；会话为 30 天有效的签名 Cookie，登录失败有次数限制。邮件正文在禁用脚本的沙箱 iframe 中渲染，默认拦截远程图片（追踪像素）。邮箱密码与 API Key 使用 AES-256-GCM 加密存储。
 
 ## 开始使用
 
@@ -31,6 +31,7 @@ pnpm build && pnpm start -H 0.0.0.0     # 或 pnpm dev
 | --- | --- | --- |
 | `DATABASE_URL` | libSQL 地址 | `file:./data/maillm.db` |
 | `MAILLM_DATA_DIR` | 加密密钥、品牌图标缓存、退订截图目录 | `data` |
+| `MAILLM_PASSWORD` | 访问密码，设置后优先于界面设置的密码，修改后已登录会话全部失效；不设置时首次访问需在页面设置密码 | — |
 | `MAILLM_SECRET` | 加密密钥种子；不设置时在数据目录自动生成 `.secret` | — |
 | `MAILLM_SYNC_INTERVAL_MINUTES` | 自动同步间隔，`0` 关闭 | `5` |
 | `MAILLM_FIRST_SYNC_LIMIT` | 首次同步拉取的最近邮件数 | `200` |
