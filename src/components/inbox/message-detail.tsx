@@ -11,7 +11,6 @@ import {
   IconBuildingBank,
   IconBuildingCommunity,
   IconBuildingSkyscraper,
-  IconCheck,
   IconFlag,
   IconFlagFilled,
   IconMail,
@@ -123,10 +122,6 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
       setBusy(false)
     }
   }
-  async function toggle(index: number, done: boolean) {
-    await api(`/api/messages/${m.id}`, { method: "PATCH", json: { actionItemDone: { index, done } } }).catch((e) => toast.error(e.message))
-    onRefresh()
-  }
 
   const running = busy || m.aiStatus === "pending" || m.aiStatus === "running"
 
@@ -185,29 +180,6 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
                 </li>
               ))}
             </ul>
-          )}
-          {!!m.actionItems?.length && (
-            <div>
-              <p className="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">需要处理</p>
-              <ul className="space-y-1">
-                {m.actionItems.map((a, i) => (
-                  <li key={i}>
-                    <button type="button" onClick={() => toggle(i, !a.done)} className="group flex w-full items-start gap-2.5 rounded-lg px-1 py-1 text-left hover:bg-card/70">
-                      <span
-                        className={cn(
-                          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] ring-1 transition",
-                          a.done ? "bg-[var(--status-good)] ring-[var(--status-good)]" : "ring-foreground/30 group-hover:ring-foreground/50"
-                        )}
-                      >
-                        {a.done && <IconCheck className="size-3 text-white" stroke={3} />}
-                      </span>
-                      <span className={cn("flex-1 text-[13px] leading-5", a.done && "text-muted-foreground line-through")}>{a.text}</span>
-                      {a.due && <span className="shrink-0 rounded-md bg-muted px-1.5 text-[11px] leading-5 text-muted-foreground tabular-nums">{a.due}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
           )}
         </div>
       )}

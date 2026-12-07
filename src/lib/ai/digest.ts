@@ -21,9 +21,6 @@ export const digestSchema = z.object({
       })
     )
     .max(5),
-  todos: z
-    .array(z.object({ text: z.string(), messageId: z.number().int().nullable(), due: z.string().nullable() }))
-    .max(6),
   skippable: z.number().int().describe("可以直接忽略的邮件数量（广告、无需处理的通知）"),
 })
 
@@ -49,7 +46,6 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
       category: messages.category,
       summary: messages.summary,
       importance: messages.importance,
-      actionItems: messages.actionItems,
       seen: messages.seen,
       date: messages.date,
     })
@@ -63,7 +59,6 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
       headline: `过去 ${windowHours} 小时没有新的已分析邮件`,
       mood: "calm",
       highlights: [],
-      todos: [],
       skippable: 0,
       generatedAt: Date.now(),
       windowHours,
@@ -80,8 +75,7 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
     schema: digestSchema,
     instructions: [
       `你是收件箱简报助手，基于邮件的 AI 分析结果生成简报，文字使用${settings.language}。`,
-      "highlights 只挑选真正需要关注的邮件（重要、紧急、有截止时间或需要回复），按优先级排序；营销广告不进入 highlights。",
-      "todos 合并去重各邮件的行动项。messageId 必须来自给定列表。",
+      "highlights 只挑选真正需要关注的邮件（重要、紧急、有截止时间或需要回复），按优先级排序；营销广告不进入 highlights。messageId 必须来自给定列表。",
     ].join("\n"),
     prompt: JSON.stringify(
       rows.map((r) => ({
@@ -91,7 +85,6 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
         category: r.category,
         summary: r.summary,
         importance: r.importance,
-        actions: r.actionItems?.map((a) => a.text),
         unread: !r.seen,
         date: r.date.toISOString(),
       }))
@@ -101,7 +94,6 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
   const digest: Digest = {
     ...result,
     highlights: result.highlights.filter((h) => ids.has(h.messageId)),
-    todos: result.todos.map((t) => ({ ...t, messageId: t.messageId && ids.has(t.messageId) ? t.messageId : null })),
     generatedAt: Date.now(),
     windowHours,
     messageCount: rows.length,

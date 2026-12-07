@@ -33,10 +33,6 @@ export const analysisSchema = z.object({
   sourceDomain: z.string().nullable().describe("来源官网主域名，例如 github.com；无法判断时为 null"),
   summary: z.string().describe("一句话摘要，不超过 60 字"),
   keyPoints: z.array(z.string()).max(4).describe("关键信息点，每条不超过 30 字；没有则为空数组"),
-  actionItems: z
-    .array(z.object({ text: z.string(), due: z.string().nullable() }))
-    .max(3)
-    .describe("需要收件人采取的行动；due 为 YYYY-MM-DD 或 null"),
   importance: z.number().int().min(1).max(5).describe("重要程度 1-5，5 为最紧急重要"),
   isAd: z.boolean().describe("是否为广告或营销推广邮件"),
 })

@@ -50,12 +50,6 @@ export type SenderType =
   | "government"
   | "unknown"
 
-export interface ActionItem {
-  text: string
-  due?: string | null
-  done?: boolean
-}
-
 export interface UnsubscribeInfo {
   http: string[]
   mailto: string[]
@@ -108,7 +102,6 @@ export const messages = sqliteTable(
     sourceDomain: text("source_domain"),
     summary: text("summary"),
     keyPoints: text("key_points", { mode: "json" }).$type<string[]>(),
-    actionItems: text("action_items", { mode: "json" }).$type<ActionItem[]>(),
     importance: integer("importance"),
     isAd: integer("is_ad", { mode: "boolean" }),
     analyzedAt: integer("analyzed_at", { mode: "timestamp_ms" }),

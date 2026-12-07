@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 
 const FEATURES = [
-  { icon: IconNotes, title: "AI 摘要", text: "每封邮件一句话摘要、要点与待办，首页汇总为简报", color: "var(--series-1)" },
+  { icon: IconNotes, title: "AI 摘要", text: "每封邮件一句话摘要与要点，首页汇总为简报", color: "var(--series-1)" },
   { icon: IconFingerprint, title: "来源识别", text: "识别品牌、机构或个人，自动分类并标注重要度", color: "var(--series-7)" },
   { icon: IconMailOff, title: "一键退订", text: "标准一键请求、退订邮件、AI 后台浏览器三层兜底", color: "var(--series-2)" },
   { icon: IconMessageChatbot, title: "AI 回复", text: "按语气与要点流式生成回复，编辑后直接发送", color: "var(--series-3)" },

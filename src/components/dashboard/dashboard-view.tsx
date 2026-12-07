@@ -170,7 +170,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
           ) : (
             <div className="flex h-[132px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-[12.5px] text-muted-foreground">
               <IconCircleCheck className="size-6 opacity-60" stroke={1.5} />
-              {digest ? "这段时间没有需要特别关注的邮件" : "简报会挑出重要邮件并合并待办"}
+              {digest ? "这段时间没有需要特别关注的邮件" : "简报会挑出需要关注的重要邮件"}
             </div>
           )}
         </div>
@@ -179,20 +179,9 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
           <div className="grid grid-cols-2 gap-2">
             <MiniStat label="分析邮件" value={digest?.messageCount ?? "—"} />
             <MiniStat label="可忽略" value={digest?.skippable ?? "—"} hint="广告与无需处理的通知" />
-            <MiniStat label="待办" value={digest?.todos.length ?? "—"} />
+            <MiniStat label="重点邮件" value={digest?.highlights.length ?? "—"} />
             <MiniStat label="AI 已分析" value={stats ? `${stats.totals.analyzed}/${stats.totals.total}` : "—"} />
           </div>
-          {digest && digest.todos.length > 0 && (
-            <ul className="mt-3 space-y-1">
-              {digest.todos.slice(0, 3).map((t, i) => (
-                <li key={i} className="flex items-start gap-2 text-[12.5px] leading-5">
-                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-ai" />
-                  <span className="min-w-0 flex-1 line-clamp-1">{t.text}</span>
-                  {t.due && <span className="shrink-0 text-[11px] text-muted-foreground">{t.due.slice(5)}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
       </div>
 
@@ -462,11 +451,11 @@ function CategoryDonut({ stats }: { stats?: DashboardStats }) {
 function TopSenders({ stats }: { stats?: DashboardStats }) {
   const max = Math.max(1, ...(stats?.topSenders.map((s) => s.n) ?? [1]))
   return (
-    <Tile delay={0.2} className="col-span-full sm:col-span-1">
+    <Tile delay={0.2} className="col-span-full sm:col-span-1 lg:col-span-full">
       <TileTitle icon={<IconArrowUpRight />}>30 天高频来源</TileTitle>
       {stats ? (
         stats.topSenders.length ? (
-          <ul className="space-y-2.5">
+          <ul className="grid gap-x-6 gap-y-2.5 lg:grid-cols-3">
             {stats.topSenders.map((s, i) => (
               <motion.li key={s.address} {...fadeUp} transition={{ delay: 0.03 * i }}>
                 <Link href={`/inbox?sender=${encodeURIComponent(s.address)}`} className="group flex items-center gap-2.5">
@@ -495,72 +484,6 @@ function TopSenders({ stats }: { stats?: DashboardStats }) {
         )
       ) : (
         <Skeleton className="h-[180px] w-full rounded-xl" />
-      )}
-    </Tile>
-  )
-}
-
-/* ---------------- 待办 ---------------- */
-
-function Todos({ stats, onToggle }: { stats?: DashboardStats; onToggle: () => void }) {
-  const [pending, setPending] = React.useState<string | null>(null)
-  async function done(messageId: number, index: number) {
-    const key = `${messageId}-${index}`
-    setPending(key)
-    try {
-      await api(`/api/messages/${messageId}`, { method: "PATCH", json: { actionItemDone: { index, done: true } } })
-      onToggle()
-    } catch (e) {
-      toast.error((e as Error).message)
-    } finally {
-      setPending(null)
-    }
-  }
-  return (
-    <Tile delay={0.24} className="col-span-full flex flex-col lg:col-span-2">
-      <TileTitle icon={<IconCircleCheck />} extra={<span className="text-[11.5px] text-muted-foreground">AI 从邮件中提取</span>}>
-        待办事项
-      </TileTitle>
-      {stats ? (
-        stats.todos.length ? (
-          // 同行卡片更高时网格会拉伸本卡片，列表区随之填满剩余高度；绝对定位避免列表反过来撑高整行
-          <div className="relative -mx-2 min-h-[188px] flex-1">
-            <ScrollArea className="absolute inset-0">
-              <ul className="space-y-0.5 px-2 pr-3">
-                {stats.todos.map((t) => {
-                  const key = `${t.messageId}-${t.index}`
-                  return (
-                    <motion.li key={key} layout {...fadeUp} className="group flex items-start gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-muted/60">
-                      <button
-                        type="button"
-                        aria-label="标记完成"
-                        onClick={() => done(t.messageId, t.index)}
-                        disabled={pending === key}
-                        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-foreground/25 transition hover:bg-[var(--status-good)] hover:ring-[var(--status-good)]"
-                      >
-                        <IconCircleCheck className="size-4 text-white opacity-0 group-hover:opacity-100" stroke={2} />
-                      </button>
-                      <Link href={`/inbox?id=${t.messageId}`} className="min-w-0 flex-1">
-                        <span className="block text-[12.5px] leading-5">{t.text}</span>
-                        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <CategoryDot category={t.category} className="size-1.5" />
-                          <span className="truncate">{t.source}</span>
-                          {t.due && (
-                            <span className="ml-auto shrink-0 rounded bg-muted px-1 tabular-nums">截止 {t.due.slice(5)}</span>
-                          )}
-                        </span>
-                      </Link>
-                    </motion.li>
-                  )
-                })}
-              </ul>
-            </ScrollArea>
-          </div>
-        ) : (
-          <EmptyHint icon={<IconCircleCheck className="size-6 opacity-60" stroke={1.5} />}>没有未完成的待办</EmptyHint>
-        )
-      ) : (
-        <Skeleton className="min-h-[188px] w-full flex-1 rounded-xl" />
       )}
     </Tile>
   )
@@ -622,7 +545,7 @@ function EmptyHint({ children, icon }: { children: React.ReactNode; icon?: React
 
 export function DashboardView() {
   const { data: accounts, isLoading: accountsLoading } = useAccounts()
-  const { data: stats, mutate } = useStats()
+  const { data: stats } = useStats()
 
   if (!accountsLoading && accounts && accounts.length === 0) return <Onboarding />
 
@@ -640,7 +563,6 @@ export function DashboardView() {
         <VolumeChart stats={stats} />
         <CategoryDonut stats={stats} />
         <TopSenders stats={stats} />
-        <Todos stats={stats} onToggle={() => void mutate()} />
         <QueueStrip stats={stats} />
         </div>
       </ScrollArea>

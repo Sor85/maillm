@@ -27,12 +27,7 @@ export async function analyzeOne(id: number) {
     const a = await analyzeMessage(m)
     const [row] = await db
       .update(messages)
-      .set({
-        ...a,
-        actionItems: a.actionItems.map((x) => ({ ...x, done: false })),
-        aiStatus: "done",
-        analyzedAt: new Date(),
-      })
+      .set({ ...a, aiStatus: "done", analyzedAt: new Date() })
       .where(eq(messages.id, id))
       .returning()
     return row

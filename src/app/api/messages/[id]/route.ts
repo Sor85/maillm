@@ -34,7 +34,6 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/messages
 const patch = z.object({
   seen: z.boolean().optional(),
   flagged: z.boolean().optional(),
-  actionItemDone: z.object({ index: z.number().int(), done: z.boolean() }).optional(),
 })
 
 export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/messages/[id]">) => {
@@ -46,9 +45,6 @@ export const PATCH = handle(async (req: Request, ctx: RouteContext<"/api/message
   const set: Partial<typeof messages.$inferInsert> = {}
   if (body.seen !== undefined) set.seen = body.seen
   if (body.flagged !== undefined) set.flagged = body.flagged
-  if (body.actionItemDone && m.actionItems?.[body.actionItemDone.index]) {
-    set.actionItems = m.actionItems.map((a, i) => (i === body.actionItemDone!.index ? { ...a, done: body.actionItemDone!.done } : a))
-  }
   if (Object.keys(set).length) await db.update(messages).set(set).where(eq(messages.id, id))
   if (body.seen !== undefined || body.flagged !== undefined) void pushFlags([id], { seen: body.seen, flagged: body.flagged })
   return json({ ok: true })

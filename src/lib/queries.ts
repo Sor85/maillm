@@ -171,37 +171,6 @@ export async function dashboardStats() {
     .orderBy(desc(count()))
     .limit(6)
 
-  const openActions = await db
-    .select({
-      id: messages.id,
-      subject: messages.subject,
-      sourceName: messages.sourceName,
-      fromName: messages.fromName,
-      fromAddress: messages.fromAddress,
-      actionItems: messages.actionItems,
-      category: messages.category,
-      date: messages.date,
-    })
-    .from(messages)
-    .where(and(isNotNull(messages.actionItems), sql`json_array_length(${messages.actionItems}) > 0`, gte(messages.date, new Date(now - 14 * DAY))))
-    .orderBy(desc(messages.importance), desc(messages.date))
-    .limit(30)
-
-  const todos = openActions
-    .flatMap((m) =>
-      (m.actionItems ?? []).map((a, index) => ({
-        messageId: m.id,
-        index,
-        text: a.text,
-        due: a.due ?? null,
-        done: !!a.done,
-        source: m.sourceName ?? m.fromName ?? m.fromAddress,
-        category: m.category,
-      }))
-    )
-    .filter((t) => !t.done)
-    .slice(0, 8)
-
   const [{ senders: unsubscribable }] = await db
     .select({ senders: sql<number>`count(distinct ${messages.fromAddress})` })
     .from(messages)
@@ -221,7 +190,6 @@ export async function dashboardStats() {
     days,
     daily,
     topSenders,
-    todos,
     queue: queueState(),
   }
 }
