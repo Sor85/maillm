@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# MailLM
 
-## Getting Started
+聚合多个邮箱的 AI 收件箱。通过 IMAP/SMTP 接入 Gmail、Outlook、QQ、网易、iCloud 等邮箱，邮件存储在本地 SQLite，AI 能力基于 [Vercel AI SDK](https://ai-sdk.dev)。
 
-First, run the development server:
+## 功能
+
+| 模块 | 说明 |
+| --- | --- |
+| 概览 | AI 收件箱简报（重点邮件、合并待办、整体状态）、未读/重要/广告指标、14 天分邮箱收信趋势、AI 分类分布、高频来源 |
+| 收件箱 | 多邮箱统一列表，按邮箱、AI 分类、未读/重要/标记筛选；每封邮件显示 AI 摘要、要点、待办、重要度与来源识别 |
+| 来源识别 | AI 从发件地址与正文识别真实品牌/机构/个人、来源类型与官网域名，并显示品牌图标 |
+| 一键退订 | 逐级尝试：RFC 8058 标准一键退订 → mailto 退订邮件 → AI 驱动的后台浏览器（Playwright）打开退订页并操作；全过程有步骤时间线与截图 |
+| AI 回复 | 选择语气、填写要点，流式生成回复；可润色已有草稿，编辑后从对应邮箱发送并保持会话线索 |
+
+邮件正文在禁用脚本的沙箱 iframe 中渲染，默认拦截远程图片（追踪像素）。邮箱密码与 API Key 使用 AES-256-GCM 加密存储。
+
+## 开始使用
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+pnpm exec playwright install chromium   # AI 浏览器退订需要
+pnpm build && pnpm start -H 0.0.0.0     # 或 pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开页面后在 **设置 → 邮箱账户** 添加邮箱（多数服务商需要开启 IMAP 并使用授权码/应用密码），在 **设置 → AI 服务** 选择 OpenAI、Anthropic、Google 或任意 OpenAI 兼容接口并填写模型。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 环境变量（均可选）
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 变量 | 说明 | 默认 |
+| --- | --- | --- |
+| `DATABASE_URL` | libSQL 地址 | `file:./data/maillm.db` |
+| `MAILLM_DATA_DIR` | 加密密钥、品牌图标缓存、退订截图目录 | `data` |
+| `MAILLM_SECRET` | 加密密钥种子；不设置时在数据目录自动生成 `.secret` | — |
+| `MAILLM_SYNC_INTERVAL_MINUTES` | 自动同步间隔，`0` 关闭 | `5` |
+| `MAILLM_FIRST_SYNC_LIMIT` | 首次同步拉取的最近邮件数 | `200` |
+| `MAILLM_AI_CONCURRENCY` | 同时分析的邮件数 | `3` |
+| `MAILLM_BROWSER_CONCURRENCY` | 同时运行的退订浏览器数 | `2` |
+| `AI_PROVIDER` / `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` / `AI_AGENT_MODEL` | AI 默认配置，界面中保存的设置优先 | — |
 
-## Learn More
+## 技术栈
 
-To learn more about Next.js, take a look at the following resources:
+Next.js 16（App Router、Cache Components）· React 19 · Tailwind CSS 4 · shadcn/ui · Motion · Recharts · Tabler Icons · Drizzle ORM + libSQL · ImapFlow · Nodemailer · AI SDK · Playwright
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 许可
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](./LICENSE)

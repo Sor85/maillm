@@ -1,0 +1,109 @@
+"use client"
+
+import useSWR, { type SWRConfiguration } from "swr"
+import useSWRInfinite from "swr/infinite"
+import type { Digest } from "@/lib/ai/digest"
+import type { Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
+import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
+import { fetcher } from "@/lib/fetcher"
+
+/** JSON 传输后 Date 变为字符串。 */
+export type Serialized<T> = {
+  [K in keyof T]: T[K] extends Date ? string : T[K] extends Date | null ? string | null : T[K]
+}
+
+export function useAccounts(config?: SWRConfiguration) {
+  return useSWR<Serialized<AccountSummary>[]>("/api/accounts", fetcher, { refreshInterval: 15_000, ...config })
+}
+
+export function useStats() {
+  return useSWR<DashboardStats>("/api/stats", fetcher, { refreshInterval: 10_000 })
+}
+
+export function useSubscriptions() {
+  return useSWR<Subscription[]>("/api/subscriptions", fetcher, {
+    // 有进行中的退订任务时加快轮询
+    refreshInterval: (data) => (data?.some((s) => s.job && (s.job.status === "queued" || s.job.status === "running")) ? 1500 : 30_000),
+  })
+}
+
+export function useDigest() {
+  return useSWR<Digest | null>("/api/digest", fetcher)
+}
+
+export interface MessageFilter {
+  accountId?: number
+  category?: string
+  unread?: boolean
+  flagged?: boolean
+  important?: boolean
+  q?: string
+  sender?: string
+}
+
+export type ListItem = Serialized<MessageListItem>
+
+export interface MessagePage {
+  items: ListItem[]
+  nextCursor: string | null
+  counts: { category: string; total: number; unread: number }[] | null
+}
+
+function filterQuery(f: MessageFilter) {
+  const p = new URLSearchParams()
+  for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== "" && v !== false) p.set(k, String(v))
+  return p
+}
+
+export function useMessages(filter: MessageFilter) {
+  return useSWRInfinite<MessagePage>(
+    (index, prev: MessagePage | null) => {
+      if (prev && !prev.nextCursor) return null
+      const p = filterQuery(filter)
+      if (prev?.nextCursor) p.set("cursor", prev.nextCursor)
+      return `/api/messages?${p}`
+    },
+    fetcher,
+    { refreshInterval: 20_000, revalidateFirstPage: true }
+  )
+}
+
+export type JobView = Serialized<UnsubscribeJob>
+
+export type MessageDetail = Serialized<Message> & {
+  account?: { id: number; name: string; email: string; color: number }
+  senderCount: number
+  unsubscribeMethods: UnsubscribeMethod[]
+  unsubscribeJob: JobView | null
+}
+
+export function useMessage(id: number | null) {
+  return useSWR<MessageDetail>(id ? `/api/messages/${id}` : null, fetcher, {
+    refreshInterval: (d) => (d && (d.aiStatus === "pending" || d.aiStatus === "running") ? 2500 : 0),
+  })
+}
+
+export function useJob(id: number | null) {
+  return useSWR<JobView>(id ? `/api/unsubscribe/${id}` : null, fetcher, {
+    refreshInterval: (d) => (!d || d.status === "queued" || d.status === "running" ? 1200 : 0),
+  })
+}
+
+export interface AIPublicSettings {
+  provider: "openai" | "anthropic" | "google" | "openai-compatible"
+  baseURL: string
+  model: string
+  agentModel: string
+  autoAnalyze: boolean
+  agentVision: boolean
+  language: string
+  hasApiKey: boolean
+  apiKeySource: "stored" | "env" | "none"
+  configured: boolean
+}
+
+export function useAISettings() {
+  return useSWR<AIPublicSettings>("/api/settings/ai", fetcher)
+}
+
+export type { AccountSummary, DashboardStats, Digest, MessageListItem, Subscription }

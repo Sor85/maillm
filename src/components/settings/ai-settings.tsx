@@ -1,0 +1,268 @@
+"use client"
+
+import * as React from "react"
+import { motion } from "motion/react"
+import { toast } from "sonner"
+import {
+  IconCheck,
+  IconEye,
+  IconEyeOff,
+  IconFingerprint,
+  IconLoader2,
+  IconMailOff,
+  IconMessageChatbot,
+  IconNotes,
+  IconPlugConnected,
+  IconRefresh,
+  IconServer,
+  IconWorldWww,
+} from "@tabler/icons-react"
+import { cn } from "cn"
+import { api } from "@/lib/fetcher"
+import { useAISettings, type AIPublicSettings } from "@/hooks/use-data"
+import { AISpark } from "@/components/mail/indicators"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Switch } from "@/components/ui/switch"
+
+type Provider = AIPublicSettings["provider"]
+
+const PROVIDERS: { id: Provider; label: string; color: string; model: string; agent: string; baseURL: string; hint: string }[] = [
+  { id: "openai", label: "OpenAI", color: "#10a37f", model: "gpt-5-mini", agent: "gpt-5", baseURL: "https://api.openai.com/v1", hint: "官方 API，Base URL 可留空" },
+  { id: "anthropic", label: "Anthropic", color: "#d97757", model: "claude-haiku-5-5", agent: "claude-sonnet-5-5", baseURL: "https://api.anthropic.com/v1", hint: "Claude 系列模型" },
+  { id: "google", label: "Google", color: "#4285f4", model: "gemini-2.5-flash", agent: "gemini-2.5-pro", baseURL: "", hint: "Gemini 系列模型" },
+  { id: "openai-compatible", label: "兼容接口", color: "#7c3aed", model: "", agent: "", baseURL: "https://api.example.com/v1", hint: "DeepSeek、通义、Ollama、自建网关等 OpenAI 兼容服务，需填写 Base URL" },
+]
+
+function ProviderGlyph({ id, color }: { id: Provider; color: string }) {
+  return (
+    <span className="flex size-8 items-center justify-center rounded-lg text-white" style={{ background: color }}>
+      {id === "openai-compatible" ? <IconServer className="size-4" stroke={2} /> : <AISpark className="size-4 [&_path]:fill-white" />}
+    </span>
+  )
+}
+
+/** AI 在系统中的用途：同一个模型配置驱动四类能力，退订浏览器可单独指定模型。 */
+function UsageMap({ model, agentModel }: { model: string; agentModel: string }) {
+  const uses = [
+    { icon: IconNotes, label: "邮件摘要与要点", model },
+    { icon: IconFingerprint, label: "来源识别与分类", model },
+    { icon: IconMessageChatbot, label: "回复生成与收件箱简报", model },
+    { icon: IconWorldWww, label: "退订浏览器 Agent", model: agentModel || model, agent: true },
+  ]
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {uses.map((u) => {
+        const Icon = u.icon
+        return (
+          <div key={u.label} className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3 py-2 ring-1 ring-border/60">
+            <Icon className="size-4 shrink-0 text-muted-foreground" stroke={1.8} />
+            <span className="min-w-0 flex-1 truncate text-[12.5px]">{u.label}</span>
+            <span className={cn("max-w-[45%] truncate rounded-md px-1.5 font-mono text-[11px]", u.agent && agentModel ? "bg-accent text-accent-foreground" : "bg-card text-muted-foreground ring-1 ring-border")}>
+              {u.model || "未设置"}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-4 border-b py-6 last:border-0 md:grid-cols-[220px_1fr]">
+      <div>
+        <h3 className="text-[13.5px] font-semibold">{title}</h3>
+        {description && <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{description}</p>}
+      </div>
+      <div className="min-w-0 space-y-3">{children}</div>
+    </section>
+  )
+}
+
+export function AISettingsForm() {
+  const { data, mutate } = useAISettings()
+  const [draft, setDraft] = React.useState<Partial<AIPublicSettings> & { apiKey?: string | null }>({})
+  const [showKey, setShowKey] = React.useState(false)
+  const [saving, setSaving] = React.useState(false)
+  const [testing, setTesting] = React.useState<null | "run" | { ok: boolean; text: string; ms?: number }>(null)
+
+  if (!data) {
+    return (
+      <div className="space-y-4 py-6">
+        <Skeleton className="h-20 w-full rounded-xl" />
+        <Skeleton className="h-40 w-full rounded-xl" />
+      </div>
+    )
+  }
+
+  const v = { ...data, ...draft }
+  const provider = PROVIDERS.find((p) => p.id === v.provider) ?? PROVIDERS[3]
+  const dirty = Object.keys(draft).length > 0
+  const set = <K extends keyof typeof draft>(k: K, val: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: val }))
+
+  async function save(extra?: { retryFailed?: boolean }) {
+    setSaving(true)
+    try {
+      const next = await api<AIPublicSettings>("/api/settings/ai", { method: "PUT", json: { ...draft, ...extra } })
+      await mutate(next, { revalidate: false })
+      setDraft({})
+      toast.success(extra?.retryFailed ? "已保存，失败的邮件将重新分析" : "AI 设置已保存")
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function test() {
+    if (dirty) await save()
+    setTesting("run")
+    try {
+      const r = await api<{ ok: boolean; text: string; ms: number }>("/api/settings/ai/test", { method: "POST" })
+      setTesting({ ok: true, text: r.text, ms: r.ms })
+    } catch (e) {
+      setTesting({ ok: false, text: (e as Error).message })
+    }
+  }
+
+  return (
+    <div>
+      <Section title="模型服务商" description="通过 Vercel AI SDK 接入。密钥加密存储在本地，也可用环境变量 AI_API_KEY 提供。">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          {PROVIDERS.map((p) => {
+            const active = v.provider === p.id
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => set("provider", p.id)}
+                className={cn(
+                  "relative flex flex-col items-start gap-2 rounded-xl p-3 text-left ring-1 transition",
+                  active ? "bg-card shadow-[var(--panel-shadow)] ring-primary/60" : "bg-muted/40 ring-border/70 hover:bg-card"
+                )}
+              >
+                <ProviderGlyph id={p.id} color={p.color} />
+                <span className="text-[13px] font-medium">{p.label}</span>
+                {active && (
+                  <motion.span layoutId="provider-check" className="absolute top-2.5 right-2.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <IconCheck className="size-3" stroke={3} />
+                  </motion.span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-[12px] text-muted-foreground">{provider.hint}</p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="ai-base">Base URL{v.provider !== "openai-compatible" && <span className="font-normal text-muted-foreground">（可选，用于代理）</span>}</Label>
+            <Input id="ai-base" value={v.baseURL} onChange={(e) => set("baseURL", e.target.value)} placeholder={provider.baseURL || "使用默认地址"} className="font-mono text-[12.5px]" />
+          </div>
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label htmlFor="ai-key">API Key</Label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Input
+                  id="ai-key"
+                  type={showKey ? "text" : "password"}
+                  value={draft.apiKey ?? ""}
+                  onChange={(e) => set("apiKey", e.target.value)}
+                  placeholder={data.apiKeySource === "stored" ? "已保存（留空不修改）" : data.apiKeySource === "env" ? "使用环境变量 AI_API_KEY" : "sk-..."}
+                  autoComplete="off"
+                  className="pr-9 font-mono text-[12.5px]"
+                />
+                <button type="button" onClick={() => setShowKey((s) => !s)} className="absolute top-1/2 right-2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground" aria-label={showKey ? "隐藏" : "显示"}>
+                  {showKey ? <IconEyeOff className="size-4" /> : <IconEye className="size-4" />}
+                </button>
+              </div>
+              {data.apiKeySource === "stored" && (
+                <Button type="button" variant="ghost" size="sm" className="h-8 text-destructive" onClick={() => set("apiKey", null)}>
+                  清除
+                </Button>
+              )}
+            </div>
+            <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+              <span className={cn("size-1.5 rounded-full", data.hasApiKey ? "bg-[var(--status-good)]" : "bg-[var(--status-warning)]")} />
+              {data.apiKeySource === "stored" ? "已保存加密密钥" : data.apiKeySource === "env" ? "当前使用环境变量中的密钥" : "尚未设置密钥"}
+              {draft.apiKey === null && " · 保存后清除"}
+            </p>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="模型" description="日常分析用速度快、成本低的模型；退订浏览器 Agent 需要多步推理，可单独指定更强的模型。">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-model">分析与回复模型</Label>
+            <Input id="ai-model" value={v.model} onChange={(e) => set("model", e.target.value)} placeholder={provider.model || "模型 ID"} className="font-mono text-[12.5px]" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ai-agent">退订 Agent 模型</Label>
+            <Input id="ai-agent" value={v.agentModel} onChange={(e) => set("agentModel", e.target.value)} placeholder={provider.agent ? `留空沿用分析模型，如 ${provider.agent}` : "留空沿用分析模型"} className="font-mono text-[12.5px]" />
+          </div>
+        </div>
+        <UsageMap model={v.model} agentModel={v.agentModel} />
+      </Section>
+
+      <Section title="行为">
+        <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+          <AISpark className="mt-0.5 size-5 shrink-0" />
+          <span className="flex-1">
+            <span className="block text-[13px] font-medium">自动分析新邮件</span>
+            <span className="block text-[12px] text-muted-foreground">同步后自动生成摘要、识别来源、分类并判断是否为广告</span>
+          </span>
+          <Switch checked={v.autoAnalyze} onCheckedChange={(c) => set("autoAnalyze", c)} />
+        </label>
+        <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+          <IconMailOff className="mt-0.5 size-5 shrink-0 text-muted-foreground" stroke={1.8} />
+          <span className="flex-1">
+            <span className="block text-[13px] font-medium">退订 Agent 读取页面截图</span>
+            <span className="block text-[12px] text-muted-foreground">把退订页截图发送给模型辅助判断，需要模型支持图片输入</span>
+          </span>
+          <Switch checked={v.agentVision} onCheckedChange={(c) => set("agentVision", c)} />
+        </label>
+        <div className="flex items-center gap-3">
+          <Label htmlFor="ai-lang" className="w-24 shrink-0">输出语言</Label>
+          <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} className="max-w-[200px]" />
+        </div>
+      </Section>
+
+      <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-2 border-t bg-background/90 px-6 py-3 backdrop-blur">
+        <div className="mr-auto min-w-0 text-[12px]">
+          {testing === "run" ? (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <IconLoader2 className="size-3.5 animate-spin" />
+              正在请求模型…
+            </span>
+          ) : testing ? (
+            <span className={cn("flex items-center gap-1.5", testing.ok ? "text-[var(--status-good)]" : "text-[var(--status-critical)]")}>
+              {testing.ok ? <IconCheck className="size-3.5" /> : <IconPlugConnected className="size-3.5" />}
+              <span className="truncate">{testing.ok ? `连接正常 · ${testing.ms} ms · 返回「${testing.text}」` : testing.text}</span>
+            </span>
+          ) : (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <span className={cn("size-1.5 rounded-full", data.configured ? "bg-[var(--status-good)]" : "bg-[var(--status-warning)]")} />
+              {data.configured ? "AI 服务已配置" : "AI 服务未配置，邮件分析暂停"}
+            </span>
+          )}
+        </div>
+        <Button variant="ghost" size="sm" onClick={() => save({ retryFailed: true })} disabled={saving}>
+          <IconRefresh />
+          保存并重试失败的分析
+        </Button>
+        <Button variant="outline" size="sm" onClick={test} disabled={testing === "run" || saving}>
+          <IconPlugConnected />
+          测试
+        </Button>
+        <Button size="sm" onClick={() => save()} disabled={!dirty || saving}>
+          {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
+          保存
+        </Button>
+      </div>
+    </div>
+  )
+}
