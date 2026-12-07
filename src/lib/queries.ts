@@ -111,10 +111,13 @@ export async function listAccounts() {
       smtpPort: accounts.smtpPort,
       smtpSecure: accounts.smtpSecure,
       username: accounts.username,
-      total: sql<number>`(select count(*) from ${messages} where ${messages.accountId} = ${accounts.id})`,
-      unread: sql<number>`(select count(*) from ${messages} where ${messages.accountId} = ${accounts.id} and ${messages.seen} = 0)`,
+      total: count(messages.id),
+      unread: sql<number>`coalesce(sum(case when ${messages.seen} = 0 then 1 else 0 end), 0)`,
     })
     .from(accounts)
+    // 用 left join + group by 统计：drizzle 在单表查询中输出不带表名的列，关联子查询会把 accounts.id 误绑到 messages.id
+    .leftJoin(messages, eq(messages.accountId, accounts.id))
+    .groupBy(accounts.id)
     .orderBy(accounts.id)
   return rows.map((r) => ({ ...r, syncing: isSyncing(r.id) }))
 }
@@ -238,8 +241,9 @@ export async function subscriptions() {
       ads: sql<number>`sum(case when ${messages.isAd} = 1 then 1 else 0 end)`,
       lastDate: sql<number>`max(${messages.date})`,
       firstDate: sql<number>`min(${messages.date})`,
-      latestId: sql<number>`(select m2.id from ${messages} m2 where m2.from_address = ${messages.fromAddress} and m2.unsubscribe is not null order by m2.date desc limit 1)`,
-      unsubscribe: sql<string | null>`(select m2.unsubscribe from ${messages} m2 where m2.from_address = ${messages.fromAddress} and m2.unsubscribe is not null order by m2.date desc limit 1)`,
+      // 关联子查询必须显式写外层表名：drizzle 单表查询输出不带表名的列，会被内层 m2 遮蔽
+      latestId: sql<number>`(select m2.id from ${messages} m2 where m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
+      unsubscribe: sql<string | null>`(select m2.unsubscribe from ${messages} m2 where m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
     })
     .from(messages)
     .where(or(isNotNull(messages.unsubscribe), eq(messages.isAd, true)))
