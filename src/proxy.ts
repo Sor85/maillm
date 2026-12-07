@@ -17,7 +17,16 @@ export function proxy(req: NextRequest) {
     if (authed && pathname === "/login") return NextResponse.redirect(new URL("/", req.url))
     return NextResponse.next()
   }
-  if (authed) return NextResponse.next()
+  if (authed) {
+    // 设置已改为模态窗口：旧的 /settings?tab=xx 链接跳到首页并打开对应页签
+    if (pathname === "/settings") {
+      const url = new URL("/", req.url)
+      url.searchParams.set("settings", req.nextUrl.searchParams.get("tab") ?? "accounts")
+      if (req.nextUrl.searchParams.get("add") === "1") url.searchParams.set("add", "1")
+      return NextResponse.redirect(url)
+    }
+    return NextResponse.next()
+  }
 
   if (pathname.startsWith("/api/")) return NextResponse.json({ error: "未登录或登录已过期", code: "UNAUTHORIZED" }, { status: 401 })
   const login = new URL("/login", req.url)

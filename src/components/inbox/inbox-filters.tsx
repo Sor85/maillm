@@ -1,11 +1,11 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { IconFlag, IconFlame, IconInbox, IconMail, IconPencil } from "@tabler/icons-react"
 import { cn } from "cn"
 import { useCategories, type MessageFilter, type Serialized, type AccountSummary } from "@/hooks/use-data"
 import { ActivePill } from "@/components/ui/active-pill"
+import { openSettings } from "@/hooks/use-settings-modal"
 
 export type Counts = { category: string; total: number; unread: number }[] | null | undefined
 
@@ -138,14 +138,15 @@ export function InboxFilters({
       <div>
         <div className="mb-1 flex items-center justify-between px-2.5">
           <p className="text-[11px] font-medium tracking-wide text-muted-foreground">AI 分类</p>
-          <Link
-            href="/settings?tab=categories"
+          <button
+            type="button"
+            onClick={() => openSettings("categories")}
             aria-label="管理分类"
             title="管理分类"
             className="rounded p-0.5 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           >
             <IconPencil className="size-3.5" stroke={1.8} />
-          </Link>
+          </button>
         </div>
         <div className="space-y-0.5">
           {categories.list.map((c) => {

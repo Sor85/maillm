@@ -1,11 +1,11 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { IconChevronDown, IconPhotoOff } from "@tabler/icons-react"
 import { cn } from "cn"
 import type { MessageDetail } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
+import { openSettings } from "@/hooks/use-settings-modal"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -104,9 +104,9 @@ export function MailBody({
             {policy.mode !== "always" && (
               <>
                 {" · "}
-                <Link href="/settings?tab=reading" className="underline underline-offset-2 hover:text-amber-950">
+                <button type="button" onClick={() => openSettings("reading")} className="underline underline-offset-2 hover:text-amber-950">
                   加载策略
-                </Link>
+                </button>
               </>
             )}
           </span>

@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import {
@@ -40,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MailBody } from "./mail-body"
 import { ReplyComposer } from "./reply-composer"
+import { openSettings } from "@/hooks/use-settings-modal"
 
 const SOURCE_ICON: Record<SenderType, typeof IconUser> = {
   person: IconUser,
@@ -162,9 +162,9 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
           <div className="min-w-0 flex-1">
             <p className="text-foreground/80">{m.aiError ?? "分析失败"}</p>
             {m.aiError?.includes("尚未配置") && (
-              <Link href="/settings?tab=ai" className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
+              <button type="button" onClick={() => openSettings("ai")} className="mt-1 inline-flex items-center gap-1 text-primary hover:underline">
                 前往配置 AI 服务 <IconArrowRight className="size-3.5" />
-              </Link>
+              </button>
             )}
           </div>
         </div>

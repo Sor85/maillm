@@ -1,6 +1,8 @@
+import { Suspense } from "react"
 import { AppRail } from "@/components/shell/app-rail"
+import { SettingsDialog } from "@/components/settings/settings-dialog"
 
-/** 登录后的应用外壳：左侧导航栏 + 圆角内容面板。登录页不在此分组内。 */
+/** 登录后的应用外壳：左侧导航栏 + 圆角内容面板，并挂载全局设置窗口。登录页不在此分组内。 */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <div className="flex h-full">
@@ -10,6 +12,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
           {children}
         </div>
       </main>
+      {/* 设置窗口读取地址参数，需在 Suspense 内 */}
+      <Suspense>
+        <SettingsDialog />
+      </Suspense>
     </div>
   )
 }

@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { motion } from "motion/react"
 import { toast } from "sonner"
 import { mutate as globalMutate } from "swr"
@@ -19,6 +18,7 @@ import {
   IconShieldLock,
   IconSparkles,
   IconTrash,
+  IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { presetById } from "@/lib/mail/presets"
@@ -26,7 +26,7 @@ import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
 import { useAccounts, useAISettings, type AccountSummary, type Serialized } from "@/hooks/use-data"
 import { Ring } from "@/components/mail/indicators"
-import { PageHeader } from "@/components/shell/page-header"
+import { clearSettingsAdd, closeSettings, setSettingsTab, useSettingsModal, type SettingsTab } from "@/hooks/use-settings-modal"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,7 +41,8 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ActivePill } from "@/components/ui/active-pill"
+import { ActivePill, LayoutReady } from "@/components/ui/active-pill"
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { AccountDialog, PresetGlyph } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
@@ -136,26 +137,43 @@ function AccountCard({
   )
 }
 
-type Tab = "accounts" | "ai" | "categories" | "reading" | "security" | "about"
-const TABS: Tab[] = ["accounts", "ai", "categories", "reading", "security", "about"]
+/**
+ * 设置模态窗口：挂在应用外壳上，由地址参数 settings=<页签> 控制开关（见 use-settings-modal）。
+ * 关闭动画期间沿用最后一个页签，避免内容在淡出时消失。
+ */
+export function SettingsDialog() {
+  const { tab, add } = useSettingsModal()
+  const [shown, setShown] = React.useState(tab)
+  if (tab && tab !== shown) setShown(tab)
 
-export function SettingsView() {
-  const router = useRouter()
-  const pathname = usePathname()
-  const sp = useSearchParams()
-  const raw = sp.get("tab")
-  const tab: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : "accounts"
+  return (
+    <Dialog open={!!tab} onOpenChange={(open) => !open && closeSettings()}>
+      <DialogContent
+        showCloseButton={false}
+        // 点击右下角通知（关闭、操作按钮）不算点到窗口外
+        onInteractOutside={(e) => {
+          if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault()
+        }}
+        className="flex h-[min(780px,calc(100dvh-3rem))] w-[min(1120px,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl bg-background p-0 text-[14px] leading-[1.55] sm:max-w-none"
+      >
+        {shown && (
+          <LayoutReady>
+            <SettingsPanel tab={shown} add={add} />
+          </LayoutReady>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
   const { data: accounts, mutate } = useAccounts()
   const { data: ai } = useAISettings()
-  const [dialog, setDialog] = React.useState<{ open: boolean; account: Account | null; key: number }>({ open: sp.get("add") === "1", account: null, key: 0 })
+  const [dialog, setDialog] = React.useState<{ open: boolean; account: Account | null; key: number }>({ open: add, account: null, key: 0 })
   const openDialog = (account: Account | null) => setDialog((d) => ({ open: true, account, key: d.key + 1 }))
   const [removing, setRemoving] = React.useState<Account | null>(null)
   const [syncing, setSyncing] = React.useState<number | null>(null)
   const [actionsSlot, setActionsSlot] = React.useState<HTMLDivElement | null>(null)
-
-  function setTab(t: Tab) {
-    router.replace(t === "accounts" ? pathname : `${pathname}?tab=${t}`, { scroll: false })
-  }
 
   async function sync(a: Account) {
     setSyncing(a.id)
@@ -195,12 +213,19 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader
-        title="设置"
-        description="管理邮箱连接、AI 模型、分类、隐私与访问密码"
-        icon={<IconSettings className="size-[18px]" stroke={1.75} />}
-        actions={<div ref={setActionsSlot} className="flex items-center gap-2" />}
-      />
+      <header className="flex shrink-0 items-center gap-3 py-3.5 pr-3.5 pl-5">
+        <div className="flex size-9 items-center justify-center rounded-xl bg-muted text-foreground/80 ring-1 ring-border">
+          <IconSettings className="size-[18px]" stroke={1.75} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <DialogTitle className="truncate text-[17px] leading-6 font-semibold tracking-tight">设置</DialogTitle>
+          <DialogDescription className="truncate text-[12.5px] leading-5 text-muted-foreground">管理邮箱连接、AI 模型、分类、隐私与访问密码</DialogDescription>
+        </div>
+        <div ref={setActionsSlot} className="flex shrink-0 items-center gap-2" />
+        <Button variant="ghost" size="icon-sm" aria-label="关闭设置" onClick={closeSettings}>
+          <IconX />
+        </Button>
+      </header>
       {/* 宽屏左侧竖向导航、右侧内容；窄屏导航收为顶部横向一行 */}
       <div className="flex min-h-0 flex-1 flex-col border-t md:flex-row">
         <nav aria-label="设置分类" className="flex shrink-0 flex-wrap gap-1 border-b px-4 py-2 md:w-[208px] md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:bg-muted/30 md:px-3 md:py-4">
@@ -208,7 +233,7 @@ export function SettingsView() {
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => setSettingsTab(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
               className={cn(
                 "relative flex h-8 shrink-0 items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] whitespace-nowrap text-foreground/75 transition-colors hover:text-foreground",
@@ -234,7 +259,7 @@ export function SettingsView() {
         </nav>
 
         <ScrollArea className="min-h-0 min-w-0 flex-1">
-          <div className="max-w-[1080px] px-8">
+          <div className="px-8">
             {tab === "accounts" ? (
               <div className="py-6">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -287,7 +312,7 @@ export function SettingsView() {
         account={dialog.account}
         onOpenChange={(open) => {
           setDialog((d) => ({ ...d, open }))
-          if (!open && sp.get("add")) router.replace(pathname, { scroll: false })
+          if (!open && add) clearSettingsAdd()
         }}
         onSaved={() => void globalMutate(() => true)}
       />

@@ -1,12 +1,12 @@
 "use client"
 
-import Link from "next/link"
 import { motion } from "motion/react"
 import { IconArrowRight, IconFingerprint, IconMailOff, IconMessageChatbot, IconNotes, IconPlus } from "@tabler/icons-react"
 import { MAIL_PRESETS } from "@/lib/mail/presets"
 import { Logo } from "@/components/shell/logo"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { openSettings } from "@/hooks/use-settings-modal"
 
 const FEATURES = [
   { icon: IconNotes, title: "AI 摘要", text: "每封邮件一句话摘要与要点，首页汇总为简报", color: "var(--series-1)" },
@@ -127,17 +127,13 @@ export function Onboarding() {
         </motion.div>
 
         <div className="relative flex gap-2">
-          <Button size="lg" asChild className="h-10 px-4">
-            <Link href="/settings?add=1">
-              <IconPlus />
-              添加第一个邮箱
-            </Link>
+          <Button size="lg" className="h-10 px-4" onClick={() => openSettings("accounts", { add: true })}>
+            <IconPlus />
+            添加第一个邮箱
           </Button>
-          <Button size="lg" variant="outline" asChild className="h-10 px-4">
-            <Link href="/settings?tab=ai">
-              配置 AI 服务
-              <IconArrowRight />
-            </Link>
+          <Button size="lg" variant="outline" className="h-10 px-4" onClick={() => openSettings("ai")}>
+            配置 AI 服务
+            <IconArrowRight />
           </Button>
         </div>
 

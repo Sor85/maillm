@@ -23,13 +23,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useAccounts } from "@/hooks/use-data"
 import { useIsClient } from "@/hooks/use-client"
 import { api } from "@/lib/fetcher"
+import { openSettings } from "@/hooks/use-settings-modal"
 import { Logo } from "./logo"
 
 const NAV = [
   { href: "/", label: "概览", icon: IconLayoutDashboard },
   { href: "/inbox", label: "收件箱", icon: IconInbox },
   { href: "/subscriptions", label: "订阅管理", icon: IconMailOff },
-  { href: "/settings", label: "设置", icon: IconSettings },
 ]
 
 function RailButton({
@@ -173,6 +173,10 @@ export function AppRail() {
           ) : (
             <IconMoon className="size-[19px]" stroke={1.75} />
           )}
+        </RailButton>
+        {/* 设置以模态窗口打开，与同步、主题等操作放在一组，不与上方页面导航混排 */}
+        <RailButton label="设置" onClick={() => openSettings()}>
+          <IconSettings className="size-[19px]" stroke={1.75} />
         </RailButton>
         <RailButton label="退出登录" onClick={logout}>
           <IconLogout className="size-[19px]" stroke={1.75} />
