@@ -516,47 +516,50 @@ function Todos({ stats, onToggle }: { stats?: DashboardStats; onToggle: () => vo
     }
   }
   return (
-    <Tile delay={0.24} className="col-span-full lg:col-span-2">
+    <Tile delay={0.24} className="col-span-full flex flex-col lg:col-span-2">
       <TileTitle icon={<IconCircleCheck />} extra={<span className="text-[11.5px] text-muted-foreground">AI 从邮件中提取</span>}>
         待办事项
       </TileTitle>
       {stats ? (
         stats.todos.length ? (
-          <ScrollArea className="-mx-2 h-[188px]">
-            <ul className="space-y-0.5 px-2 pr-3">
-              {stats.todos.map((t) => {
-                const key = `${t.messageId}-${t.index}`
-                return (
-                  <motion.li key={key} layout {...fadeUp} className="group flex items-start gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-muted/60">
-                    <button
-                      type="button"
-                      aria-label="标记完成"
-                      onClick={() => done(t.messageId, t.index)}
-                      disabled={pending === key}
-                      className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-foreground/25 transition hover:bg-[var(--status-good)] hover:ring-[var(--status-good)]"
-                    >
-                      <IconCircleCheck className="size-4 text-white opacity-0 group-hover:opacity-100" stroke={2} />
-                    </button>
-                    <Link href={`/inbox?id=${t.messageId}`} className="min-w-0 flex-1">
-                      <span className="block text-[12.5px] leading-5">{t.text}</span>
-                      <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <CategoryDot category={t.category} className="size-1.5" />
-                        <span className="truncate">{t.source}</span>
-                        {t.due && (
-                          <span className="ml-auto shrink-0 rounded bg-muted px-1 tabular-nums">截止 {t.due.slice(5)}</span>
-                        )}
-                      </span>
-                    </Link>
-                  </motion.li>
-                )
-              })}
-            </ul>
-          </ScrollArea>
+          // 同行卡片更高时网格会拉伸本卡片，列表区随之填满剩余高度；绝对定位避免列表反过来撑高整行
+          <div className="relative -mx-2 min-h-[188px] flex-1">
+            <ScrollArea className="absolute inset-0">
+              <ul className="space-y-0.5 px-2 pr-3">
+                {stats.todos.map((t) => {
+                  const key = `${t.messageId}-${t.index}`
+                  return (
+                    <motion.li key={key} layout {...fadeUp} className="group flex items-start gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-muted/60">
+                      <button
+                        type="button"
+                        aria-label="标记完成"
+                        onClick={() => done(t.messageId, t.index)}
+                        disabled={pending === key}
+                        className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full ring-1 ring-foreground/25 transition hover:bg-[var(--status-good)] hover:ring-[var(--status-good)]"
+                      >
+                        <IconCircleCheck className="size-4 text-white opacity-0 group-hover:opacity-100" stroke={2} />
+                      </button>
+                      <Link href={`/inbox?id=${t.messageId}`} className="min-w-0 flex-1">
+                        <span className="block text-[12.5px] leading-5">{t.text}</span>
+                        <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <CategoryDot category={t.category} className="size-1.5" />
+                          <span className="truncate">{t.source}</span>
+                          {t.due && (
+                            <span className="ml-auto shrink-0 rounded bg-muted px-1 tabular-nums">截止 {t.due.slice(5)}</span>
+                          )}
+                        </span>
+                      </Link>
+                    </motion.li>
+                  )
+                })}
+              </ul>
+            </ScrollArea>
+          </div>
         ) : (
           <EmptyHint icon={<IconCircleCheck className="size-6 opacity-60" stroke={1.5} />}>没有未完成的待办</EmptyHint>
         )
       ) : (
-        <Skeleton className="h-[188px] w-full rounded-xl" />
+        <Skeleton className="min-h-[188px] w-full flex-1 rounded-xl" />
       )}
     </Tile>
   )
