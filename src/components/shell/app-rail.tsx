@@ -10,7 +10,7 @@ import { mutate } from "swr"
 import {
   IconLayoutDashboard,
   IconInbox,
-  IconMailOff,
+  IconNews,
   IconSettings,
   IconRefresh,
   IconSun,
@@ -29,7 +29,7 @@ import { Logo } from "./logo"
 const NAV = [
   { href: "/", label: "概览", icon: IconLayoutDashboard },
   { href: "/inbox", label: "收件箱", icon: IconInbox },
-  { href: "/subscriptions", label: "订阅管理", icon: IconMailOff },
+  { href: "/subscriptions", label: "订阅管理", icon: IconNews },
 ]
 
 function RailButton({

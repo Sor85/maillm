@@ -9,6 +9,7 @@ import {
   IconArrowUpRight,
   IconCheck,
   IconMailOff,
+  IconNews,
   IconSearch,
   IconSelectAll,
   IconX,
@@ -321,7 +322,7 @@ export function SubscriptionsView() {
       <PageHeader
         title="订阅管理"
         description="按发件方聚合的订阅与营销邮件，逐级尝试标准一键退订、退订邮件与 AI 后台浏览器"
-        icon={<IconMailOff className="size-[18px]" stroke={1.75} />}
+        icon={<IconNews className="size-[18px]" stroke={1.75} />}
         actions={
           selecting ? (
             <>
