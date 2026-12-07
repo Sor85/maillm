@@ -13,8 +13,6 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CATEGORY_IDS } from "@/lib/categories"
-import type { MailCategory } from "@/lib/db/schema"
 import { api } from "@/lib/fetcher"
 import { useAccounts, useMessages, type MessageFilter } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
@@ -31,7 +29,7 @@ function parseFilter(sp: URLSearchParams): MessageFilter {
   const acc = Number(sp.get("account"))
   return {
     accountId: Number.isInteger(acc) && acc > 0 ? acc : undefined,
-    category: cat && (CATEGORY_IDS as string[]).includes(cat) ? (cat as MailCategory) : undefined,
+    category: cat || undefined,
     unread: sp.get("unread") === "1" || undefined,
     flagged: sp.get("flagged") === "1" || undefined,
     important: sp.get("important") === "1" || undefined,

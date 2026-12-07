@@ -1,8 +1,10 @@
 "use client"
 
+import * as React from "react"
 import useSWR, { type SWRConfiguration } from "swr"
 import useSWRInfinite from "swr/infinite"
 import type { Digest } from "@/lib/ai/digest"
+import { DEFAULT_CATEGORIES, findCategory, slotColor, type Category } from "@/lib/categories"
 import type { Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
 import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
 import { fetcher } from "@/lib/fetcher"
@@ -115,6 +117,23 @@ export interface MailSettings {
 
 export function useMailSettings() {
   return useSWR<MailSettings>("/api/settings/mail", fetcher)
+}
+
+/**
+ * 用户维护的 AI 分类。加载完成前用默认分类占位，保证首屏颜色和名称可用。
+ * find 对已删除或未知的 id 回落到「其他」；color 返回 CSS 颜色值。
+ */
+export function useCategories() {
+  const swr = useSWR<Category[]>("/api/categories", fetcher, { fallbackData: DEFAULT_CATEGORIES })
+  const list = swr.data ?? DEFAULT_CATEGORIES
+  const helpers = React.useMemo(
+    () => ({
+      find: (id?: string | null) => findCategory(list, id),
+      color: (id?: string | null) => slotColor(findCategory(list, id).color),
+    }),
+    [list]
+  )
+  return { ...swr, list, ...helpers }
 }
 
 export type { AccountSummary, DashboardStats, Digest, MessageListItem, Subscription }

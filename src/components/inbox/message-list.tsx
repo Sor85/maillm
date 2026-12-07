@@ -5,10 +5,8 @@ import { AnimatePresence, motion } from "motion/react"
 import { isThisWeek, isToday, isYesterday } from "date-fns"
 import { IconFlagFilled, IconPaperclip, IconSpeakerphone } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CATEGORY_MAP, categoryColor } from "@/lib/categories"
-import type { MailCategory } from "@/lib/db/schema"
 import { shortTime } from "@/lib/format"
-import type { AccountSummary, ListItem, Serialized } from "@/hooks/use-data"
+import { useCategories, type AccountSummary, type ListItem, type Serialized } from "@/hooks/use-data"
 import { AISpark, ImportanceMeter } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -37,7 +35,8 @@ function MessageRow({
 }) {
   const name = m.sourceName || m.fromName || m.fromAddress
   const analyzing = m.aiStatus === "pending" || m.aiStatus === "running"
-  const cat = m.category ? CATEGORY_MAP[m.category as MailCategory] : null
+  const categories = useCategories()
+  const cat = m.category ? categories.find(m.category) : null
   return (
     <button
       type="button"
@@ -77,7 +76,7 @@ function MessageRow({
           )}
           {cat && (
             <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-              <span className="size-1.5 rounded-full" style={{ background: categoryColor(cat.id) }} />
+              <span className="size-1.5 rounded-full" style={{ background: categories.color(cat.id) }} />
               {cat.label}
             </span>
           )}

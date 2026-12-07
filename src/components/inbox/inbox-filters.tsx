@@ -1,10 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { IconFlag, IconFlame, IconInbox, IconMail } from "@tabler/icons-react"
+import Link from "next/link"
+import { IconFlag, IconFlame, IconInbox, IconMail, IconPencil } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CATEGORIES, categoryColor } from "@/lib/categories"
-import type { MessageFilter, Serialized, AccountSummary } from "@/hooks/use-data"
+import { useCategories, type MessageFilter, type Serialized, type AccountSummary } from "@/hooks/use-data"
 import { ActivePill } from "@/components/ui/active-pill"
 
 export type Counts = { category: string; total: number; unread: number }[] | null | undefined
@@ -68,6 +68,9 @@ export function InboxFilters({
   const total = counts?.reduce((s, c) => s + c.total, 0) ?? 0
   const unread = counts?.reduce((s, c) => s + c.unread, 0) ?? 0
   const maxCat = Math.max(1, ...(counts?.map((c) => c.total) ?? [1]))
+  const categories = useCategories()
+  // 名称列按最长分类名定宽，保持各行进度条左端对齐；两字名称与原固定宽度一致，超过 5 个字截断
+  const labelWidth = `${Math.max(2.75, Math.min(5, Math.max(...categories.list.map((c) => c.label.length))) + 0.5)}em`
   const view = filter.unread ? "unread" : filter.important ? "important" : filter.flagged ? "flagged" : "all"
   const quick = [
     { id: "all", label: "全部邮件", icon: IconInbox, n: total },
@@ -133,9 +136,19 @@ export function InboxFilters({
       )}
 
       <div>
-        <p className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground">AI 分类</p>
+        <div className="mb-1 flex items-center justify-between px-2.5">
+          <p className="text-[11px] font-medium tracking-wide text-muted-foreground">AI 分类</p>
+          <Link
+            href="/settings?tab=categories"
+            aria-label="管理分类"
+            title="管理分类"
+            className="rounded p-0.5 text-muted-foreground/70 transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          >
+            <IconPencil className="size-3.5" stroke={1.8} />
+          </Link>
+        </div>
         <div className="space-y-0.5">
-          {CATEGORIES.map((c) => {
+          {categories.list.map((c) => {
             const row = counts?.find((x) => x.category === c.id)
             return (
               <Row
@@ -146,13 +159,15 @@ export function InboxFilters({
                 onClick={() => set({ category: filter.category === c.id ? undefined : c.id })}
               >
                 <span className="flex size-4 items-center justify-center">
-                  <span className="size-2.5 rounded-[3px]" style={{ background: categoryColor(c.id) }} />
+                  <span className="size-2.5 rounded-[3px]" style={{ background: categories.color(c.id) }} />
                 </span>
-                <span className="w-9 shrink-0">{c.label}</span>
+                <span className="shrink-0 truncate" style={{ width: labelWidth }} title={c.label}>
+                  {c.label}
+                </span>
                 <span className="relative h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-foreground/[0.06]">
                   <span
                     className="absolute inset-y-0 left-0 rounded-full transition-[width] duration-500"
-                    style={{ width: `${((row?.total ?? 0) / maxCat) * 100}%`, background: categoryColor(c.id), opacity: 0.7 }}
+                    style={{ width: `${((row?.total ?? 0) / maxCat) * 100}%`, background: categories.color(c.id), opacity: 0.7 }}
                   />
                 </span>
                 <span className="w-8 text-right text-[11.5px] text-muted-foreground tabular-nums">{row?.total ?? 0}</span>

@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { mutate as globalMutate } from "swr"
 import {
   IconAlertTriangle,
+  IconCategory,
   IconDots,
   IconInfoCircle,
   IconMail,
@@ -44,6 +45,7 @@ import { AccountDialog, PresetGlyph } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
 import { AboutSettings } from "./about-settings"
+import { CategorySettings } from "./category-settings"
 
 type Account = Serialized<AccountSummary>
 
@@ -132,14 +134,14 @@ function AccountCard({
   )
 }
 
-type Tab = "accounts" | "ai" | "reading" | "about"
+type Tab = "accounts" | "ai" | "categories" | "reading" | "about"
 
 export function SettingsView() {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
   const raw = sp.get("tab")
-  const tab: Tab = raw === "ai" || raw === "reading" || raw === "about" ? raw : "accounts"
+  const tab: Tab = raw === "ai" || raw === "categories" || raw === "reading" || raw === "about" ? raw : "accounts"
   const { data: accounts, mutate } = useAccounts()
   const { data: ai } = useAISettings()
   const [dialog, setDialog] = React.useState<{ open: boolean; account: Account | null; key: number }>({ open: sp.get("add") === "1", account: null, key: 0 })
@@ -182,6 +184,7 @@ export function SettingsView() {
   const tabs = [
     { id: "accounts" as const, label: "邮箱账户", icon: IconMail, badge: accounts?.length },
     { id: "ai" as const, label: "AI 服务", icon: IconSparkles, dot: ai && !ai.configured },
+    { id: "categories" as const, label: "分类", icon: IconCategory },
     { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
     { id: "about" as const, label: "关于", icon: IconInfoCircle },
   ]
@@ -190,7 +193,7 @@ export function SettingsView() {
     <>
       <PageHeader
         title="设置"
-        description="管理邮箱连接、AI 模型与阅读隐私"
+        description="管理邮箱连接、AI 模型、分类与阅读隐私"
         icon={<IconSettings className="size-[18px]" stroke={1.75} />}
         actions={<div ref={setActionsSlot} className="flex items-center gap-2" />}
       />
@@ -246,6 +249,8 @@ export function SettingsView() {
             </div>
           ) : tab === "ai" ? (
             <AISettingsForm actionsSlot={actionsSlot} />
+          ) : tab === "categories" ? (
+            <CategorySettings />
           ) : tab === "reading" ? (
             <ReadingSettings />
           ) : (

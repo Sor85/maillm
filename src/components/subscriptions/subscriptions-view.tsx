@@ -14,9 +14,8 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { categoryColor } from "@/lib/categories"
 import { ago } from "@/lib/format"
-import { useSubscriptions, type Subscription } from "@/hooks/use-data"
+import { useCategories, useSubscriptions, type Subscription } from "@/hooks/use-data"
 import { CategoryBadge, Ring, Sparkline } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { PageHeader } from "@/components/shell/page-header"
@@ -162,7 +161,7 @@ function SubscriptionCard({
 }) {
   const done = isDone(s)
   const active = isActive(s)
-  const color = categoryColor(s.category)
+  const color = useCategories().color(s.category)
   return (
     <motion.div
       layout

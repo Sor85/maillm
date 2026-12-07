@@ -2,7 +2,6 @@ import "server-only"
 
 import { and, desc, eq, gte } from "drizzle-orm"
 import { z } from "zod"
-import { CATEGORY_IDS } from "@/lib/categories"
 import { db, messages, ready } from "@/lib/db"
 import { getSetting, setSetting } from "@/lib/settings"
 import { getModel } from "./model"
@@ -17,14 +16,14 @@ export const digestSchema = z.object({
         messageId: z.number().int().describe("对应邮件的 id"),
         title: z.string().describe("不超过 20 字的标题"),
         reason: z.string().describe("为什么值得关注，不超过 40 字"),
-        category: z.enum(CATEGORY_IDS),
       })
     )
     .max(5),
   skippable: z.number().int().describe("可以直接忽略的邮件数量（广告、无需处理的通知）"),
 })
 
-export type Digest = z.infer<typeof digestSchema> & {
+export type Digest = Omit<z.infer<typeof digestSchema>, "highlights"> & {
+  highlights: (z.infer<typeof digestSchema>["highlights"][number] & { category: string | null })[]
   generatedAt: number
   windowHours: number
   messageCount: number
@@ -69,7 +68,7 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
   }
 
   const { model, settings } = await getModel()
-  const ids = new Set(rows.map((r) => r.id))
+  const byId = new Map(rows.map((r) => [r.id, r]))
   const result = await generateStructured({
     model,
     schema: digestSchema,
@@ -93,7 +92,8 @@ export async function generateDigest(windowHours = 48): Promise<Digest> {
 
   const digest: Digest = {
     ...result,
-    highlights: result.highlights.filter((h) => ids.has(h.messageId)),
+    // 分类取邮件自身的分析结果，不让模型重复判定
+    highlights: result.highlights.filter((h) => byId.has(h.messageId)).map((h) => ({ ...h, category: byId.get(h.messageId)!.category })),
     generatedAt: Date.now(),
     windowHours,
     messageCount: rows.length,

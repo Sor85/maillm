@@ -1,5 +1,4 @@
 import { z } from "zod"
-import { CATEGORY_IDS } from "@/lib/categories"
 import { handle, json } from "@/lib/api"
 import { pushFlags } from "@/lib/mail/client"
 import { categoryCounts, listMessages } from "@/lib/queries"
@@ -8,7 +7,7 @@ import { inArray } from "drizzle-orm"
 
 const filter = z.object({
   accountId: z.coerce.number().int().optional(),
-  category: z.enum(CATEGORY_IDS).optional(),
+  category: z.string().max(40).optional(),
   unread: z.stringbool().optional(),
   flagged: z.stringbool().optional(),
   important: z.stringbool().optional(),

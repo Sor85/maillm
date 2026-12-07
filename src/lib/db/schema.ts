@@ -31,15 +31,8 @@ export const accounts = sqliteTable("accounts", {
     .default(sql`(unixepoch() * 1000)`),
 })
 
-export type MailCategory =
-  | "personal"
-  | "work"
-  | "finance"
-  | "notification"
-  | "social"
-  | "newsletter"
-  | "promotion"
-  | "other"
+/** AI 分类 id，可选值由用户在设置中维护，见 src/lib/categories.ts */
+export type MailCategory = string
 
 export type SenderType =
   | "person"

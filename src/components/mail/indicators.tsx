@@ -2,28 +2,29 @@
 
 import * as React from "react"
 import { cn } from "cn"
-import { CATEGORY_MAP, categoryColor } from "@/lib/categories"
-import type { MailCategory } from "@/lib/db/schema"
+import { useCategories } from "@/hooks/use-data"
 
 export function CategoryDot({ category, className }: { category?: string | null; className?: string }) {
+  const { color } = useCategories()
   return (
     <span
       aria-hidden
       className={cn("inline-block size-2 shrink-0 rounded-full", className)}
-      style={{ background: categoryColor(category) }}
+      style={{ background: color(category) }}
     />
   )
 }
 
 export function CategoryBadge({ category, className }: { category?: string | null; className?: string }) {
-  const c = CATEGORY_MAP[(category ?? "other") as MailCategory] ?? CATEGORY_MAP.other
+  const { find, color } = useCategories()
+  const c = find(category)
   return (
     <span
       className={cn(
         "inline-flex h-5 items-center gap-1.5 rounded-full px-2 text-[11px] font-medium text-foreground/80",
         className
       )}
-      style={{ background: `color-mix(in oklab, ${categoryColor(c.id)} 14%, transparent)` }}
+      style={{ background: `color-mix(in oklab, ${color(c.id)} 14%, transparent)` }}
     >
       <CategoryDot category={c.id} className="size-1.5" />
       {c.label}

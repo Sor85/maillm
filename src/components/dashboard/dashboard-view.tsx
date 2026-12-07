@@ -19,11 +19,10 @@ import {
   IconSunrise,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { CATEGORIES, categoryColor } from "@/lib/categories"
 import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
 import { useLocalHour } from "@/hooks/use-client"
-import { useAccounts, useDigest, useStats, type DashboardStats, type Digest } from "@/hooks/use-data"
+import { useAccounts, useCategories, useDigest, useStats, type DashboardStats, type Digest } from "@/hooks/use-data"
 import { AISpark, CategoryDot, Ring } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
@@ -86,6 +85,7 @@ const MOOD: Record<Digest["mood"], { label: string; color: string; value: number
 const WINDOWS = [24, 48, 168]
 
 function DigestCard({ stats }: { stats?: DashboardStats }) {
+  const categories = useCategories()
   const { data: digest, isLoading, mutate } = useDigest()
   const [busy, setBusy] = React.useState(false)
   const [hours, setHours] = React.useState(48)
@@ -154,7 +154,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
                   >
                     <span
                       className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[12px] font-semibold text-white"
-                      style={{ background: categoryColor(h.category) }}
+                      style={{ background: categories.color(h.category) }}
                     >
                       {i + 1}
                     </span>
@@ -373,13 +373,14 @@ function VolumeChart({ stats }: { stats?: DashboardStats }) {
 
 function CategoryDonut({ stats }: { stats?: DashboardStats }) {
   const [active, setActive] = React.useState<string | null>(null)
+  const categories = useCategories()
   const rows = React.useMemo(() => {
     const map = new Map(stats?.categories.map((c) => [c.category, c]))
-    return CATEGORIES.map((c) => ({ ...c, total: map.get(c.id)?.total ?? 0, unread: map.get(c.id)?.unread ?? 0 })).filter((r) => r.total > 0)
-  }, [stats])
+    return categories.list.map((c) => ({ ...c, total: map.get(c.id)?.total ?? 0, unread: map.get(c.id)?.unread ?? 0 })).filter((r) => r.total > 0)
+  }, [stats, categories.list])
   const total = rows.reduce((s, r) => s + r.total, 0)
   const focus = rows.find((r) => r.id === active)
-  const config = Object.fromEntries(CATEGORIES.map((c) => [c.id, { label: c.label, color: categoryColor(c.id) }])) satisfies ChartConfig
+  const config = Object.fromEntries(categories.list.map((c) => [c.id, { label: c.label, color: categories.color(c.id) }])) satisfies ChartConfig
 
   return (
     <Tile delay={0.16} className="col-span-full sm:col-span-1">
@@ -403,7 +404,7 @@ function CategoryDonut({ stats }: { stats?: DashboardStats }) {
                     onMouseLeave={() => setActive(null)}
                   >
                     {rows.map((r) => (
-                      <Cell key={r.id} fill={categoryColor(r.id)} opacity={!active || active === r.id ? 1 : 0.3} />
+                      <Cell key={r.id} fill={categories.color(r.id)} opacity={!active || active === r.id ? 1 : 0.3} />
                     ))}
                   </Pie>
                 </PieChart>
@@ -449,6 +450,7 @@ function CategoryDonut({ stats }: { stats?: DashboardStats }) {
 /* ---------------- 高频来源 ---------------- */
 
 function TopSenders({ stats }: { stats?: DashboardStats }) {
+  const categories = useCategories()
   const max = Math.max(1, ...(stats?.topSenders.map((s) => s.n) ?? [1]))
   return (
     <Tile delay={0.2} className="col-span-full sm:col-span-1 lg:col-span-full">
@@ -468,7 +470,7 @@ function TopSenders({ stats }: { stats?: DashboardStats }) {
                     <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                       <motion.div
                         className="h-full rounded-full"
-                        style={{ background: categoryColor(s.category) }}
+                        style={{ background: categories.color(s.category) }}
                         initial={{ width: 0 }}
                         animate={{ width: `${(s.n / max) * 100}%` }}
                         transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.05 * i }}
