@@ -143,6 +143,7 @@ export function SettingsView() {
   const openDialog = (account: Account | null) => setDialog((d) => ({ open: true, account, key: d.key + 1 }))
   const [removing, setRemoving] = React.useState<Account | null>(null)
   const [syncing, setSyncing] = React.useState<number | null>(null)
+  const [actionsSlot, setActionsSlot] = React.useState<HTMLDivElement | null>(null)
 
   function setTab(t: Tab) {
     router.replace(t === "accounts" ? pathname : `${pathname}?tab=${t}`, { scroll: false })
@@ -183,7 +184,12 @@ export function SettingsView() {
 
   return (
     <>
-      <PageHeader title="设置" description="管理邮箱连接、AI 模型与阅读隐私" icon={<IconSettings className="size-[18px]" stroke={1.75} />} />
+      <PageHeader
+        title="设置"
+        description="管理邮箱连接、AI 模型与阅读隐私"
+        icon={<IconSettings className="size-[18px]" stroke={1.75} />}
+        actions={<div ref={setActionsSlot} className="flex items-center gap-2" />}
+      />
       <div className="flex shrink-0 gap-1 border-b px-6">
         {tabs.map((t) => (
           <button
@@ -235,7 +241,7 @@ export function SettingsView() {
               </p>
             </div>
           ) : tab === "ai" ? (
-            <AISettingsForm />
+            <AISettingsForm actionsSlot={actionsSlot} />
           ) : (
             <ReadingSettings />
           )}

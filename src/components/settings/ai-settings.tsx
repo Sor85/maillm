@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
 import useSWR from "swr"
 import { toast } from "sonner"
 import {
@@ -168,7 +169,7 @@ function ModelStatus({ list }: { list: ReturnType<typeof useModelList> }) {
   )
 }
 
-export function AISettingsForm() {
+export function AISettingsForm({ actionsSlot }: { actionsSlot?: HTMLElement | null }) {
   const { data, mutate } = useAISettings()
   const [draft, setDraft] = React.useState<Partial<AIPublicSettings> & { apiKey?: string | null }>({})
   const [showKey, setShowKey] = React.useState(false)
@@ -189,13 +190,13 @@ export function AISettingsForm() {
   const dirty = Object.keys(draft).length > 0
   const set = <K extends keyof typeof draft>(k: K, val: (typeof draft)[K]) => setDraft((d) => ({ ...d, [k]: val }))
 
-  async function save(extra?: { retryFailed?: boolean }) {
+  async function save() {
     setSaving(true)
     try {
-      const next = await api<AIPublicSettings>("/api/settings/ai", { method: "PUT", json: { ...draft, ...extra } })
+      const next = await api<AIPublicSettings>("/api/settings/ai", { method: "PUT", json: draft })
       await mutate(next, { revalidate: false })
       setDraft({})
-      toast.success(extra?.retryFailed ? "已保存，失败的邮件将重新分析" : "AI 设置已保存")
+      toast.success("AI 设置已保存")
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -214,8 +215,37 @@ export function AISettingsForm() {
     }
   }
 
+  const actions = (
+    <>
+      {testing && (
+        <div className="max-w-[360px] min-w-0 text-[12px]">
+          {testing === "run" ? (
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              <IconLoader2 className="size-3.5 animate-spin" />
+              正在请求模型…
+            </span>
+          ) : (
+            <span className={cn("flex items-center gap-1.5", testing.ok ? "text-[var(--status-good)]" : "text-[var(--status-critical)]")}>
+              {testing.ok ? <IconCheck className="size-3.5" /> : <IconPlugConnected className="size-3.5" />}
+              <span className="truncate">{testing.ok ? `连接正常 · ${testing.ms} ms · 返回「${testing.text}」` : testing.text}</span>
+            </span>
+          )}
+        </div>
+      )}
+      <Button variant="outline" size="sm" onClick={test} disabled={testing === "run" || saving}>
+        <IconPlugConnected />
+        测试
+      </Button>
+      <Button size="sm" onClick={() => save()} disabled={!dirty || saving}>
+        {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
+        保存
+      </Button>
+    </>
+  )
+
   return (
     <div>
+      {actionsSlot && createPortal(actions, actionsSlot)}
       <Section title="模型服务商" description="通过 Vercel AI SDK 接入。密钥加密存储在本地，也可用环境变量 AI_API_KEY 提供。">
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {PROVIDERS.map((p) => {
@@ -313,39 +343,6 @@ export function AISettingsForm() {
           <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} className="max-w-[200px]" />
         </div>
       </Section>
-
-      <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center gap-2 border-t bg-background/90 px-6 py-3 backdrop-blur">
-        <div className="mr-auto min-w-0 text-[12px]">
-          {testing === "run" ? (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <IconLoader2 className="size-3.5 animate-spin" />
-              正在请求模型…
-            </span>
-          ) : testing ? (
-            <span className={cn("flex items-center gap-1.5", testing.ok ? "text-[var(--status-good)]" : "text-[var(--status-critical)]")}>
-              {testing.ok ? <IconCheck className="size-3.5" /> : <IconPlugConnected className="size-3.5" />}
-              <span className="truncate">{testing.ok ? `连接正常 · ${testing.ms} ms · 返回「${testing.text}」` : testing.text}</span>
-            </span>
-          ) : (
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <span className={cn("size-1.5 rounded-full", data.configured ? "bg-[var(--status-good)]" : "bg-[var(--status-warning)]")} />
-              {data.configured ? "AI 服务已配置" : "AI 服务未配置，邮件分析暂停"}
-            </span>
-          )}
-        </div>
-        <Button variant="ghost" size="sm" onClick={() => save({ retryFailed: true })} disabled={saving}>
-          <IconRefresh />
-          保存并重试失败的分析
-        </Button>
-        <Button variant="outline" size="sm" onClick={test} disabled={testing === "run" || saving}>
-          <IconPlugConnected />
-          测试
-        </Button>
-        <Button size="sm" onClick={() => save()} disabled={!dirty || saving}>
-          {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
-          保存
-        </Button>
-      </div>
     </div>
   )
 }
