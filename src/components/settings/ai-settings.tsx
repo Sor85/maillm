@@ -2,8 +2,10 @@
 
 import * as React from "react"
 import { motion } from "motion/react"
+import useSWR from "swr"
 import { toast } from "sonner"
 import {
+  IconAlertCircle,
   IconCheck,
   IconEye,
   IconEyeOff,
@@ -26,6 +28,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
+import { ModelCombobox, type ModelOption } from "./model-combobox"
 
 type Provider = AIPublicSettings["provider"]
 
@@ -79,6 +82,69 @@ function Section({ title, description, children }: { title: string; description?
       </div>
       <div className="min-w-0 space-y-3">{children}</div>
     </section>
+  )
+}
+
+/** 防抖：输入停止一段时间后才更新，避免每次按键都请求模型列表。 */
+function useDebounced<T>(value: T, ms: number) {
+  const [v, setV] = React.useState(value)
+  React.useEffect(() => {
+    const t = setTimeout(() => setV(value), ms)
+    return () => clearTimeout(t)
+  }, [value, ms])
+  return v
+}
+
+/**
+ * 按表单中当前的服务商、Base URL 和 Key 自动获取模型列表，无需先保存。
+ * 密钥只放在请求体里，SWR 的缓存键只记录密钥来源，不含密钥本身。
+ */
+function useModelList({ provider, baseURL, draftKey, hasStoredKey }: { provider: Provider; baseURL: string; draftKey: string | null | undefined; hasStoredKey: boolean }) {
+  const base = useDebounced(baseURL.trim(), 600)
+  const key = useDebounced(draftKey, 600)
+  const keyReady = key ? true : key === undefined && hasStoredKey
+  const baseReady = provider !== "openai-compatible" || !!base
+  const keyTag = key ? `draft:${key.length}:${key.slice(-4)}` : "stored"
+  const swr = useSWR<{ models: ModelOption[] }>(
+    keyReady && baseReady ? ["ai-models", provider, base, keyTag] : null,
+    () => api("/api/settings/ai/models", { method: "POST", json: { provider, baseURL: base, ...(key !== undefined ? { apiKey: key || null } : {}) } }),
+    { revalidateOnFocus: false, shouldRetryOnError: false, keepPreviousData: false }
+  )
+  const missing = !keyReady ? "填写 API Key 后自动获取模型列表" : !baseReady ? "填写 Base URL 后自动获取模型列表" : null
+  return { ...swr, missing }
+}
+
+function ModelStatus({ list }: { list: ReturnType<typeof useModelList> }) {
+  const { data, error, isValidating, missing, mutate } = list
+  return (
+    <div className="flex min-h-7 items-center gap-2 text-[12px]">
+      {missing ? (
+        <span className="text-muted-foreground">{missing}，也可直接填写模型 ID</span>
+      ) : isValidating ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <IconLoader2 className="size-3.5 animate-spin" />
+          正在获取模型列表…
+        </span>
+      ) : error ? (
+        <span className="flex min-w-0 items-center gap-1.5 text-[var(--status-critical)]">
+          <IconAlertCircle className="size-3.5 shrink-0" />
+          <span className="truncate" title={(error as Error).message}>
+            {(error as Error).message}
+          </span>
+        </span>
+      ) : data ? (
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-[var(--status-good)]" />
+          {data.models.length ? `已获取 ${data.models.length} 个可用模型，点击输入框选择或直接输入` : "服务商未返回模型，请直接填写模型 ID"}
+        </span>
+      ) : null}
+      {!missing && (
+        <Button type="button" variant="ghost" size="xs" className="ml-auto text-muted-foreground" onClick={() => mutate()} disabled={isValidating}>
+          <IconRefresh className={cn(isValidating && "animate-spin")} />
+          刷新列表
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -194,19 +260,16 @@ export function AISettingsForm() {
         </div>
       </Section>
 
-      <Section title="模型" description="日常分析用速度快、成本低的模型；退订浏览器 Agent 需要多步推理，可单独指定更强的模型。">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-model">分析与回复模型</Label>
-            <Input id="ai-model" value={v.model} onChange={(e) => set("model", e.target.value)} placeholder={provider.model || "模型 ID"} className="font-mono text-[12.5px]" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="ai-agent">退订 Agent 模型</Label>
-            <Input id="ai-agent" value={v.agentModel} onChange={(e) => set("agentModel", e.target.value)} placeholder={provider.agent ? `留空沿用分析模型，如 ${provider.agent}` : "留空沿用分析模型"} className="font-mono text-[12.5px]" />
-          </div>
-        </div>
-        <UsageMap model={v.model} agentModel={v.agentModel} />
-      </Section>
+      <ModelSection
+        provider={provider}
+        baseURL={v.baseURL}
+        draftKey={draft.apiKey}
+        hasStoredKey={data.hasApiKey}
+        model={v.model}
+        agentModel={v.agentModel}
+        onModel={(m) => set("model", m)}
+        onAgentModel={(m) => set("agentModel", m)}
+      />
 
       <Section title="行为">
         <label className="flex items-start gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
@@ -264,5 +327,50 @@ export function AISettingsForm() {
         </Button>
       </div>
     </div>
+  )
+}
+
+function ModelSection({
+  provider,
+  baseURL,
+  draftKey,
+  hasStoredKey,
+  model,
+  agentModel,
+  onModel,
+  onAgentModel,
+}: {
+  provider: (typeof PROVIDERS)[number]
+  baseURL: string
+  draftKey: string | null | undefined
+  hasStoredKey: boolean
+  model: string
+  agentModel: string
+  onModel: (v: string) => void
+  onAgentModel: (v: string) => void
+}) {
+  const list = useModelList({ provider: provider.id, baseURL, draftKey, hasStoredKey })
+  const options = list.data?.models ?? []
+  return (
+    <Section title="模型" description="日常分析用速度快、成本低的模型；退订浏览器 Agent 需要多步推理，可单独指定更强的模型。">
+      <ModelStatus list={list} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="ai-model">分析与回复模型</Label>
+          <ModelCombobox id="ai-model" value={model} onChange={onModel} options={options} placeholder={provider.model || "模型 ID"} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="ai-agent">退订 Agent 模型</Label>
+          <ModelCombobox
+            id="ai-agent"
+            value={agentModel}
+            onChange={onAgentModel}
+            options={options}
+            placeholder={provider.agent ? `留空沿用分析模型，如 ${provider.agent}` : "留空沿用分析模型"}
+          />
+        </div>
+      </div>
+      <UsageMap model={model} agentModel={agentModel} />
+    </Section>
   )
 }
