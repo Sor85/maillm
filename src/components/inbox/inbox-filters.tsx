@@ -1,11 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { motion } from "motion/react"
 import { IconFlag, IconFlame, IconInbox, IconMail } from "@tabler/icons-react"
 import { cn } from "cn"
 import { CATEGORIES, categoryColor } from "@/lib/categories"
 import type { MessageFilter, Serialized, AccountSummary } from "@/hooks/use-data"
+import { ActivePill } from "@/components/ui/active-pill"
 
 export type Counts = { category: string; total: number; unread: number }[] | null | undefined
 
@@ -14,11 +14,14 @@ function Row({
   onClick,
   children,
   layoutId = "inbox-filter",
+  dep,
 }: {
   active: boolean
   onClick: () => void
   children: React.ReactNode
   layoutId?: string
+  /** 同组当前选中值，变化时高亮块才滑动 */
+  dep: unknown
 }) {
   return (
     <button
@@ -30,8 +33,9 @@ function Row({
       )}
     >
       {active && (
-        <motion.span
+        <ActivePill
           layoutId={layoutId}
+          dep={dep}
           className="absolute inset-0 rounded-lg bg-card shadow-[var(--panel-shadow)] ring-1 ring-border"
           transition={{ type: "spring", stiffness: 500, damping: 40 }}
         />
@@ -81,6 +85,7 @@ export function InboxFilters({
             <Row
               key={q.id}
               layoutId="inbox-quick"
+              dep={view}
               active={view === q.id}
               onClick={() =>
                 set({ unread: q.id === "unread" || undefined, important: q.id === "important" || undefined, flagged: q.id === "flagged" || undefined })
@@ -98,7 +103,7 @@ export function InboxFilters({
         <div>
           <p className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground">邮箱</p>
           <div className="space-y-0.5">
-            <Row layoutId="inbox-account" active={!filter.accountId} onClick={() => set({ accountId: undefined })}>
+            <Row layoutId="inbox-account" dep={filter.accountId} active={!filter.accountId} onClick={() => set({ accountId: undefined })}>
               <span className="flex size-4 items-center justify-center">
                 <span className="grid grid-cols-2 gap-[2px]">
                   {[1, 2, 3, 4].map((i) => (
@@ -109,7 +114,7 @@ export function InboxFilters({
               所有邮箱
             </Row>
             {accounts.map((a) => (
-              <Row key={a.id} layoutId="inbox-account" active={filter.accountId === a.id} onClick={() => set({ accountId: a.id })}>
+              <Row key={a.id} layoutId="inbox-account" dep={filter.accountId} active={filter.accountId === a.id} onClick={() => set({ accountId: a.id })}>
                 <span className="flex size-4 items-center justify-center">
                   <span className="size-2.5 rounded-full" style={{ background: `var(--series-${(a.color % 8) + 1})` }} />
                 </span>
@@ -136,6 +141,7 @@ export function InboxFilters({
               <Row
                 key={c.id}
                 layoutId="inbox-category"
+                dep={filter.category}
                 active={filter.category === c.id}
                 onClick={() => set({ category: filter.category === c.id ? undefined : c.id })}
               >

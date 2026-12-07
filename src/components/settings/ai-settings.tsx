@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { motion } from "motion/react"
 import useSWR from "swr"
 import { toast } from "sonner"
 import {
@@ -28,6 +27,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
+import { ActivePill } from "@/components/ui/active-pill"
 import { ModelCombobox, type ModelOption } from "./model-combobox"
 
 type Provider = AIPublicSettings["provider"]
@@ -213,9 +213,9 @@ export function AISettingsForm() {
                 <ProviderGlyph id={p.id} color={p.color} />
                 <span className="text-[13px] font-medium">{p.label}</span>
                 {active && (
-                  <motion.span layoutId="provider-check" className="absolute top-2.5 right-2.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <ActivePill layoutId="provider-check" dep={v.provider} className="absolute top-2.5 right-2.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground">
                     <IconCheck className="size-3" stroke={3} />
-                  </motion.span>
+                  </ActivePill>
                 )}
               </button>
             )

@@ -14,6 +14,7 @@ import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { ActivePill } from "@/components/ui/active-pill"
 
 function groupOf(date: string) {
   const d = new Date(date)
@@ -48,8 +49,9 @@ function MessageRow({
       )}
     >
       {selected && (
-        <motion.span
+        <ActivePill
           layoutId="inbox-selected"
+          dep={m.id}
           className="absolute top-2.5 bottom-2.5 left-0 w-[3px] rounded-full bg-primary"
           transition={{ type: "spring", stiffness: 600, damping: 42 }}
         />

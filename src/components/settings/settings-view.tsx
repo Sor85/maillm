@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ActivePill } from "@/components/ui/active-pill"
 import { AccountDialog, PresetGlyph } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
@@ -195,7 +196,7 @@ export function SettingsView() {
             {t.label}
             {t.badge ? <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">{t.badge}</span> : null}
             {t.dot && <span className="size-1.5 rounded-full bg-[var(--status-warning)]" />}
-            {tab === t.id && <motion.span layoutId="settings-tab" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
+            {tab === t.id && <ActivePill layoutId="settings-tab" dep={tab} className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
           </button>
         ))}
       </div>

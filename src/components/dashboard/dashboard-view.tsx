@@ -30,6 +30,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ActivePill } from "@/components/ui/active-pill"
 import { PageHeader } from "@/components/shell/page-header"
 import { Onboarding } from "./onboarding"
 
@@ -212,7 +213,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
               )}
             >
               {hours === h && (
-                <motion.span layoutId="digest-window" className="absolute inset-0 rounded-md bg-background shadow-sm" />
+                <ActivePill layoutId="digest-window" dep={hours} className="absolute inset-0 rounded-md bg-background shadow-sm" />
               )}
               <span className="relative">{h === 168 ? "7 天" : `${h} 小时`}</span>
             </button>

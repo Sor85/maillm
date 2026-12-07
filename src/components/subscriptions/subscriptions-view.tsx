@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ActivePill } from "@/components/ui/active-pill"
 
 type View = "todo" | "done" | "all"
 type Sort = "volume" | "recent" | "ads"
@@ -360,7 +361,7 @@ export function SubscriptionsView() {
                   onClick={() => setView(id)}
                   className={cn("relative rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground transition-colors", view === id && "text-foreground")}
                 >
-                  {view === id && <motion.span layoutId="subs-view" className="absolute inset-0 rounded-md bg-background shadow-sm" />}
+                  {view === id && <ActivePill layoutId="subs-view" dep={view} className="absolute inset-0 rounded-md bg-background shadow-sm" />}
                   <span className="relative">
                     {label}
                     <span className="ml-1 text-[11px] text-muted-foreground tabular-nums">{counts[id]}</span>

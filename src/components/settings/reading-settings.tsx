@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import { motion } from "motion/react"
 import { toast } from "sonner"
 import { IconCheck, IconPhoto, IconPhotoOff, IconPlus, IconShieldCheck, IconX } from "@tabler/icons-react"
 import { cn } from "cn"
@@ -11,6 +10,7 @@ import { normalizeTrusted, type RemoteImageMode } from "@/lib/mail/trust"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ActivePill } from "@/components/ui/active-pill"
 
 const MODES: { id: RemoteImageMode; label: string; description: string; icon: typeof IconPhoto }[] = [
   {
@@ -104,12 +104,13 @@ export function ReadingSettings() {
                 <span className="text-[13px] font-medium">{mode.label}</span>
                 <span className="text-[12px] leading-[18px] text-muted-foreground">{mode.description}</span>
                 {active && (
-                  <motion.span
+                  <ActivePill
                     layoutId="image-mode-check"
+                    dep={data.remoteImages}
                     className="absolute top-2.5 right-2.5 flex size-[18px] items-center justify-center rounded-full bg-primary text-primary-foreground"
                   >
                     <IconCheck className="size-3" stroke={3} />
-                  </motion.span>
+                  </ActivePill>
                 )}
               </button>
             )
