@@ -12,6 +12,7 @@ import {
   IconDeviceDesktop,
   IconInbox,
   IconLoader2,
+  IconMail,
   IconPlugConnected,
   IconSend,
   IconX,
@@ -60,24 +61,39 @@ function fromPreset(p: MailPreset, prev?: Partial<Form>): Form {
   }
 }
 
+// 服务商原版 logo，存放在 public/provider-logos；网易 163 与 126 共用同一标志
+const PROVIDER_LOGOS: Record<string, { src: string; full?: boolean }> = {
+  gmail: { src: "/provider-logos/gmail.svg" },
+  outlook: { src: "/provider-logos/outlook.svg" },
+  qq: { src: "/provider-logos/qq.png" },
+  "163": { src: "/provider-logos/netease.png" },
+  "126": { src: "/provider-logos/netease.png" },
+  icloud: { src: "/provider-logos/icloud.png" },
+  // Yahoo 标志本身是紫色方块，铺满图标块
+  yahoo: { src: "/provider-logos/yahoo.png", full: true },
+  aliyun: { src: "/provider-logos/aliyun.png" },
+}
+
+/** 服务商图标：白底方块内放原版 logo，深色主题下保持白底以保证 logo 原色可辨。 */
 function PresetGlyph({ preset, size = 36 }: { preset: MailPreset; size?: number }) {
+  const logo = PROVIDER_LOGOS[preset.id]
+  const [failed, setFailed] = React.useState(false)
+  const showLogo = logo && !failed
   return (
     <span
-      className="flex shrink-0 items-center justify-center rounded-xl text-white"
-      // 品牌色与白色混合后的浅色渐变，亮度与发件人字母头像接近
-      style={{
-        width: size,
-        height: size,
-        background: `linear-gradient(140deg, color-mix(in oklab, ${preset.brand} 55%, white), color-mix(in oklab, ${preset.brand} 82%, white))`,
-      }}
+      className={cn(
+        "flex shrink-0 items-center justify-center overflow-hidden rounded-xl ring-1 ring-inset",
+        showLogo ? "bg-white ring-black/8" : "bg-muted text-muted-foreground ring-border"
+      )}
+      style={{ width: size, height: size }}
     >
-      {preset.id === "custom" ? (
-        <IconDeviceDesktop className="size-[55%]" stroke={1.8} />
+      {showLogo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={logo.src} alt="" className={cn("object-contain", logo.full ? "size-full object-cover" : "size-[62%]")} onError={() => setFailed(true)} />
+      ) : preset.id === "custom" ? (
+        <IconDeviceDesktop className="size-[55%]" stroke={1.8} aria-hidden />
       ) : (
-        <svg viewBox="0 0 24 24" className="size-[55%]" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <rect x="3" y="5" width="18" height="14" rx="3" />
-          <path d="m4 7 8 6 8-6" />
-        </svg>
+        <IconMail className="size-[55%]" stroke={1.8} aria-hidden />
       )}
     </span>
   )
@@ -365,7 +381,7 @@ export function AccountDialog({
                     <IconArrowLeft />
                   </Button>
                 )}
-                <PresetGlyph preset={preset} size={34} />
+                <PresetGlyph key={preset.id} preset={preset} size={34} />
                 <div className="min-w-0 text-left">
                   <DialogTitle>{editing ? `编辑 ${account!.email}` : `添加 ${preset.label}`}</DialogTitle>
                   <DialogDescription className="text-[12px]">{preset.hint ?? "填写 IMAP 与 SMTP 服务器信息"}</DialogDescription>

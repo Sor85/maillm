@@ -61,7 +61,7 @@ function AccountCard({
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
       <div className="flex items-start gap-3 p-4 pt-5">
-        <PresetGlyph preset={preset} size={40} />
+        <PresetGlyph key={preset.id} preset={preset} size={40} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold">{a.name || a.email}</div>
           <div className="truncate text-[12px] text-muted-foreground">{a.email}</div>
