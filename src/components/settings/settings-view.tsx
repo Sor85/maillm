@@ -15,6 +15,7 @@ import {
   IconRefresh,
   IconSettings,
   IconShieldLock,
+  IconSparkles,
   IconTrash,
 } from "@tabler/icons-react"
 import { cn } from "cn"
@@ -22,7 +23,7 @@ import { presetById } from "@/lib/mail/presets"
 import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
 import { useAccounts, useAISettings, type AccountSummary, type Serialized } from "@/hooks/use-data"
-import { AISpark, Ring } from "@/components/mail/indicators"
+import { Ring } from "@/components/mail/indicators"
 import { PageHeader } from "@/components/shell/page-header"
 import {
   AlertDialog,
@@ -180,7 +181,7 @@ export function SettingsView() {
 
   const tabs = [
     { id: "accounts" as const, label: "邮箱账户", icon: IconMail, badge: accounts?.length },
-    { id: "ai" as const, label: "AI 服务", icon: null, dot: ai && !ai.configured },
+    { id: "ai" as const, label: "AI 服务", icon: IconSparkles, dot: ai && !ai.configured },
     { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
     { id: "about" as const, label: "关于", icon: IconInfoCircle },
   ]
@@ -201,7 +202,7 @@ export function SettingsView() {
             onClick={() => setTab(t.id)}
             className={cn("relative flex h-10 items-center gap-2 px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground", tab === t.id && "font-medium text-foreground")}
           >
-            {t.icon ? <t.icon className="size-4" stroke={1.8} /> : <AISpark className="size-4" />}
+            <t.icon className="size-4" stroke={1.8} />
             {t.label}
             {t.badge ? <span className="rounded-full bg-muted px-1.5 text-[11px] tabular-nums">{t.badge}</span> : null}
             {t.dot && <span className="size-1.5 rounded-full bg-[var(--status-warning)]" />}
