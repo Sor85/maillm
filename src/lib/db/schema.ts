@@ -91,6 +91,10 @@ export const messages = sqliteTable(
       .notNull()
       .default(false),
     unsubscribe: text("unsubscribe", { mode: "json" }).$type<UnsubscribeInfo>(),
+    /** IMAP \Answered 标记，用于把回复过的发件人视为往来联系人 */
+    answered: integer("answered", { mode: "boolean" }).notNull().default(false),
+    /** 收件服务器的发件域名认证结论；null 表示尚未读取 Authentication-Results */
+    senderAuth: text("sender_auth", { enum: ["pass", "fail", "none"] }),
 
     aiStatus: text("ai_status", {
       enum: ["pending", "running", "done", "error"],

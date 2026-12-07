@@ -13,6 +13,7 @@ import {
   IconPlus,
   IconRefresh,
   IconSettings,
+  IconShieldLock,
   IconTrash,
 } from "@tabler/icons-react"
 import { cn } from "cn"
@@ -38,6 +39,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AccountDialog, PresetGlyph } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
+import { ReadingSettings } from "./reading-settings"
 
 type Account = Serialized<AccountSummary>
 
@@ -126,11 +128,14 @@ function AccountCard({
   )
 }
 
+type Tab = "accounts" | "ai" | "reading"
+
 export function SettingsView() {
   const router = useRouter()
   const pathname = usePathname()
   const sp = useSearchParams()
-  const tab = sp.get("tab") === "ai" ? "ai" : "accounts"
+  const raw = sp.get("tab")
+  const tab: Tab = raw === "ai" || raw === "reading" ? raw : "accounts"
   const { data: accounts, mutate } = useAccounts()
   const { data: ai } = useAISettings()
   const [dialog, setDialog] = React.useState<{ open: boolean; account: Account | null; key: number }>({ open: sp.get("add") === "1", account: null, key: 0 })
@@ -138,8 +143,8 @@ export function SettingsView() {
   const [removing, setRemoving] = React.useState<Account | null>(null)
   const [syncing, setSyncing] = React.useState<number | null>(null)
 
-  function setTab(t: "accounts" | "ai") {
-    router.replace(t === "ai" ? `${pathname}?tab=ai` : pathname, { scroll: false })
+  function setTab(t: Tab) {
+    router.replace(t === "accounts" ? pathname : `${pathname}?tab=${t}`, { scroll: false })
   }
 
   async function sync(a: Account) {
@@ -172,11 +177,12 @@ export function SettingsView() {
   const tabs = [
     { id: "accounts" as const, label: "邮箱账户", icon: IconMail, badge: accounts?.length },
     { id: "ai" as const, label: "AI 服务", icon: null, dot: ai && !ai.configured },
+    { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
   ]
 
   return (
     <>
-      <PageHeader title="设置" description="管理邮箱连接与 AI 模型" icon={<IconSettings className="size-[18px]" stroke={1.75} />} />
+      <PageHeader title="设置" description="管理邮箱连接、AI 模型与阅读隐私" icon={<IconSettings className="size-[18px]" stroke={1.75} />} />
       <div className="flex shrink-0 gap-1 border-b px-6">
         {tabs.map((t) => (
           <button
@@ -227,8 +233,10 @@ export function SettingsView() {
                 首次添加会同步收件箱最近的邮件，之后每 5 分钟自动增量同步（环境变量 MAILLM_SYNC_INTERVAL_MINUTES 可调整）。已读、标记状态会回写到邮件服务器。
               </p>
             </div>
-          ) : (
+          ) : tab === "ai" ? (
             <AISettingsForm />
+          ) : (
+            <ReadingSettings />
           )}
         </div>
       </ScrollArea>

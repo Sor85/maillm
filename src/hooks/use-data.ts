@@ -6,6 +6,7 @@ import type { Digest } from "@/lib/ai/digest"
 import type { Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
 import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
 import { fetcher } from "@/lib/fetcher"
+import type { RemoteImageMode, TrustReason } from "@/lib/mail/trust"
 
 /** JSON 传输后 Date 变为字符串。 */
 export type Serialized<T> = {
@@ -75,6 +76,7 @@ export type MessageDetail = Serialized<Message> & {
   senderCount: number
   unsubscribeMethods: UnsubscribeMethod[]
   unsubscribeJob: JobView | null
+  remoteImages: { mode: RemoteImageMode; trust: TrustReason | null; autoLoad: boolean }
 }
 
 export function useMessage(id: number | null) {
@@ -104,6 +106,15 @@ export interface AIPublicSettings {
 
 export function useAISettings() {
   return useSWR<AIPublicSettings>("/api/settings/ai", fetcher)
+}
+
+export interface MailSettings {
+  remoteImages: RemoteImageMode
+  trustedSenders: string[]
+}
+
+export function useMailSettings() {
+  return useSWR<MailSettings>("/api/settings/mail", fetcher)
 }
 
 export type { AccountSummary, DashboardStats, Digest, MessageListItem, Subscription }

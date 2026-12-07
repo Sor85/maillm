@@ -3,6 +3,7 @@ import "server-only"
 import { eq } from "drizzle-orm"
 import { decrypt, encrypt } from "@/lib/crypto"
 import { db, ready, settings } from "@/lib/db"
+import type { RemoteImageMode } from "@/lib/mail/trust"
 
 export type AIProvider = "openai" | "anthropic" | "google" | "openai-compatible"
 
@@ -76,4 +77,37 @@ export async function updateAISettings(patch: Partial<AISettings> & { apiKeyPlai
   if (apiKeyPlain !== undefined) next.apiKey = apiKeyPlain ? encrypt(apiKeyPlain) : ""
   await setSetting("ai", next)
   return next
+}
+
+export interface MailSettings {
+  remoteImages: RemoteImageMode
+  /** 可信发件人：完整地址或域名，域名同时匹配子域名 */
+  trustedSenders: string[]
+}
+
+export const DEFAULT_MAIL: MailSettings = { remoteImages: "block", trustedSenders: [] }
+
+export async function getMailSettings(): Promise<MailSettings> {
+  const stored = await getSetting<Partial<MailSettings>>("mail")
+  return { ...DEFAULT_MAIL, ...stored }
+}
+
+export async function updateMailSettings(patch: Partial<MailSettings>) {
+  const next = { ...(await getMailSettings()), ...patch }
+  await setSetting("mail", next)
+  return next
+}
+
+// 通过本应用发信的收件人地址，用于判定往来联系人；只保留最近的若干个
+const CONTACTS_LIMIT = 2000
+
+export async function getContacts() {
+  return (await getSetting<string[]>("contacts")) ?? []
+}
+
+export async function addContacts(addresses: string[]) {
+  if (!addresses.length) return
+  const current = await getContacts()
+  const next = [...new Set([...addresses, ...current])].slice(0, CONTACTS_LIMIT)
+  await setSetting("contacts", next)
 }

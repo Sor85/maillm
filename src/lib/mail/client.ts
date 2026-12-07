@@ -3,9 +3,11 @@ import "server-only"
 import { ImapFlow } from "imapflow"
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser"
 import nodemailer from "nodemailer"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, isNull, lte } from "drizzle-orm"
 import { decrypt } from "@/lib/crypto"
 import { accounts, db, messages, ready, type Account } from "@/lib/db"
+import { addressesIn, senderAuthOf, type SenderAuth } from "@/lib/mail/trust"
+import { addContacts } from "@/lib/settings"
 import { buildUnsubscribeInfo } from "@/lib/unsubscribe/parse"
 
 const FIRST_SYNC_LIMIT = Number(process.env.MAILLM_FIRST_SYNC_LIMIT ?? 200)
@@ -83,6 +85,56 @@ function rawHeader(parsed: ParsedMail, key: string) {
   return line.slice(line.indexOf(":") + 1).replace(/\r?\n[ \t]+/g, " ").trim()
 }
 
+/** 从只含部分头字段的原始头部文本中取第一条指定头，展开折行。 */
+function firstHeader(raw: string, key: string) {
+  const m = raw.match(new RegExp(`^${key}:([^\\r\\n]*(?:\\r?\\n[ \\t][^\\r\\n]*)*)`, "im"))
+  return m ? m[1].replace(/\r?\n[ \t]+/g, " ").trim() : null
+}
+
+/**
+ * 补齐本功能上线前已同步邮件的认证结论与已回复标记：只抓取 Authentication-Results 头和标记，不重新下载正文。
+ * 每次同步最多处理 BATCH_LIMIT 封，服务器上已不存在的邮件记为 none，避免反复请求。
+ */
+async function backfillTrust(client: ImapFlow, accountId: number, maxUid: number) {
+  const rows = await db
+    .select({ uid: messages.uid, fromAddress: messages.fromAddress })
+    .from(messages)
+    .where(
+      and(eq(messages.accountId, accountId), eq(messages.mailbox, "INBOX"), isNull(messages.senderAuth), lte(messages.uid, maxUid))
+    )
+    .orderBy(messages.uid)
+    .limit(BATCH_LIMIT)
+  if (!rows.length) return
+  const fromOf = new Map(rows.map((r) => [r.uid, r.fromAddress]))
+  const found = new Map<number, { senderAuth: SenderAuth; answered: boolean }>()
+  for await (const msg of client.fetch(
+    rows.map((r) => r.uid).join(","),
+    { uid: true, flags: true, headers: ["authentication-results"] },
+    { uid: true }
+  )) {
+    if (!fromOf.has(msg.uid)) continue
+    const header = msg.headers ? firstHeader(msg.headers.toString("utf8"), "authentication-results") : null
+    found.set(msg.uid, {
+      senderAuth: senderAuthOf(header, fromOf.get(msg.uid) ?? ""),
+      answered: msg.flags?.has("\\Answered") ?? false,
+    })
+  }
+  // 按结论分组批量更新，组合最多 6 种
+  const groups = new Map<string, number[]>()
+  for (const { uid } of rows) {
+    const v = found.get(uid) ?? { senderAuth: "none", answered: false }
+    const key = `${v.senderAuth}:${v.answered}`
+    groups.set(key, [...(groups.get(key) ?? []), uid])
+  }
+  for (const [key, uids] of groups) {
+    const [senderAuth, answered] = key.split(":") as [SenderAuth, string]
+    await db
+      .update(messages)
+      .set({ senderAuth, answered: answered === "true" })
+      .where(and(eq(messages.accountId, accountId), eq(messages.mailbox, "INBOX"), inArray(messages.uid, uids)))
+  }
+}
+
 function snippetOf(parsed: ParsedMail) {
   const text = parsed.text ?? ""
   return text.replace(/\s+/g, " ").trim().slice(0, 240)
@@ -113,6 +165,8 @@ function toRow(accountId: number, uid: number, flags: Set<string> | undefined, p
     seen: flags?.has("\\Seen") ?? false,
     flagged: flags?.has("\\Flagged") ?? false,
     hasAttachments: parsed.attachments.some((a) => a.contentDisposition === "attachment"),
+    answered: flags?.has("\\Answered") ?? false,
+    senderAuth: senderAuthOf(rawHeader(parsed, "authentication-results"), from?.address ?? ""),
     unsubscribe: buildUnsubscribeInfo({
       header: rawHeader(parsed, "list-unsubscribe"),
       post: rawHeader(parsed, "list-unsubscribe-post"),
@@ -186,6 +240,7 @@ export async function syncAccount(accountId: number) {
           added += res.length
         }
       }
+      if (maxUid > 0) await backfillTrust(client, accountId, maxUid)
 
       await db
         .update(accounts)
@@ -277,5 +332,7 @@ export async function sendMail(accountId: number, mail: OutgoingMail) {
     inReplyTo: mail.inReplyTo ?? undefined,
     references: mail.references ?? undefined,
   })
+  // 发过信的地址视为往来联系人，之后来自这些地址的邮件可自动加载远程图片
+  await addContacts(addressesIn([mail.to, mail.cc].join(","))).catch(() => {})
   return { messageId: info.messageId }
 }

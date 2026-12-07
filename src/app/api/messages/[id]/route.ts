@@ -3,6 +3,7 @@ import { z } from "zod"
 import { accounts, db, messages, ready, unsubscribeJobs } from "@/lib/db"
 import { handle, idOf, json } from "@/lib/api"
 import { pushFlags } from "@/lib/mail/client"
+import { remoteImagePolicy } from "@/lib/mail/trust-server"
 import { unsubscribeMethods } from "@/lib/unsubscribe/parse"
 import { desc } from "drizzle-orm"
 
@@ -26,6 +27,7 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/messages
     senderCount,
     unsubscribeMethods: unsubscribeMethods(m.unsubscribe),
     unsubscribeJob: job ?? null,
+    remoteImages: await remoteImagePolicy(m),
   })
 })
 

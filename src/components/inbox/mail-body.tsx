@@ -1,12 +1,24 @@
 "use client"
 
 import * as React from "react"
-import { IconPhotoOff } from "@tabler/icons-react"
+import Link from "next/link"
+import { IconChevronDown, IconPhotoOff } from "@tabler/icons-react"
+import { cn } from "cn"
+import type { MessageDetail } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 const BLOCKED_CSP =
   "default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; font-src data:; media-src 'none'; form-action 'none'"
 const OPEN_CSP = "default-src 'none'; img-src * data: cid:; style-src * 'unsafe-inline'; font-src * data:; form-action 'none'"
+
+const AMBER_BUTTON = "border-amber-900/20 bg-white text-amber-900 hover:bg-amber-100"
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
@@ -32,10 +44,28 @@ function buildDoc(html: string | null, text: string | null, allowRemote: boolean
 </style></head><body>${body}</body></html>`
 }
 
-/** 邮件正文沙箱：禁止脚本，默认拦截远程资源（追踪像素），高度随内容自适应。切换邮件时由父组件按 key 重新挂载。 */
-export function MailBody({ html, text }: { html: string | null; text: string | null }) {
+/**
+ * 邮件正文沙箱：禁止脚本，按设置中的远程图片策略决定是否拦截远程资源（追踪像素），高度随内容自适应。
+ * 切换邮件时由父组件按 key 重新挂载。
+ */
+export function MailBody({
+  html,
+  text,
+  sender,
+  policy,
+  onTrust,
+}: {
+  html: string | null
+  text: string | null
+  sender: string
+  policy: MessageDetail["remoteImages"]
+  /** 把地址或域名加入可信名单，成功返回 true */
+  onTrust: (entry: string) => Promise<boolean>
+}) {
   const ref = React.useRef<HTMLIFrameElement>(null)
-  const [allowRemote, setAllowRemote] = React.useState(false)
+  const [shown, setShown] = React.useState(false)
+  const allowRemote = shown || policy.autoLoad
+  const domain = sender.split("@")[1]
   const [height, setHeight] = React.useState(240)
   const remoteCount = React.useMemo(() => (html ? (html.match(/<img[^>]+src=["']?https?:/gi) ?? []).length : 0), [html])
   const doc = React.useMemo(() => buildDoc(html, text, allowRemote), [html, text, allowRemote])
@@ -69,10 +99,48 @@ export function MailBody({ html, text }: { html: string | null; text: string | n
       {remoteCount > 0 && !allowRemote && (
         <div className="flex items-center gap-2 border-b border-black/5 bg-amber-50 px-4 py-2 text-[12px] text-amber-900">
           <IconPhotoOff className="size-4 shrink-0" stroke={1.8} />
-          <span className="flex-1">已拦截 {remoteCount} 张远程图片，防止发件方追踪打开状态</span>
-          <Button size="xs" variant="outline" className="border-amber-900/20 bg-white text-amber-900 hover:bg-amber-100" onClick={() => setAllowRemote(true)}>
-            显示图片
-          </Button>
+          <span className="flex-1">
+            已拦截 {remoteCount} 张远程图片，防止发件方追踪打开状态
+            {policy.mode !== "always" && (
+              <>
+                {" · "}
+                <Link href="/settings?tab=reading" className="underline underline-offset-2 hover:text-amber-950">
+                  加载策略
+                </Link>
+              </>
+            )}
+          </span>
+          <div className="flex shrink-0">
+            <Button
+              size="xs"
+              variant="outline"
+              className={cn(AMBER_BUTTON, policy.mode === "trusted" && sender && "rounded-r-none")}
+              onClick={() => setShown(true)}
+            >
+              显示图片
+            </Button>
+            {/* 「可信来源自动加载」模式下才能通过信任发件人生效，其余模式不提供该入口 */}
+            {policy.mode === "trusted" && sender && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="xs" variant="outline" className={cn(AMBER_BUTTON, "-ml-px rounded-l-none px-1")} aria-label="更多加载选项">
+                    <IconChevronDown />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  <DropdownMenuLabel className="text-[11.5px] font-normal text-muted-foreground">加入可信名单后自动加载图片</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={() => void onTrust(sender).then((ok) => ok && setShown(true))}>
+                    <span className="truncate">始终显示 {sender} 的图片</span>
+                  </DropdownMenuItem>
+                  {domain && (
+                    <DropdownMenuItem onSelect={() => void onTrust(domain).then((ok) => ok && setShown(true))}>
+                      <span className="truncate">始终显示 {domain} 的图片</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </div>
         </div>
       )}
       <iframe

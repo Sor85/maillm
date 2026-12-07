@@ -374,7 +374,23 @@ export function MessageDetailPane({
           <SourceTrace m={m} onSender={() => onSender(m.fromAddress)} />
           <InsightCard m={m} onRefresh={() => void mutate().then(onChanged)} />
           {m.unsubscribeMethods.length > 0 && <UnsubscribeCard m={m} onOpen={openSheet} />}
-          <MailBody html={m.html} text={m.text ?? m.snippet} />
+          <MailBody
+            html={m.html}
+            text={m.text ?? m.snippet}
+            sender={m.fromAddress}
+            policy={m.remoteImages}
+            onTrust={async (entry) => {
+              try {
+                await api("/api/settings/mail", { method: "PUT", json: { trust: entry } })
+                toast.success(`已信任 ${entry}`, { description: "来自该来源的远程图片将自动加载" })
+                void mutate()
+                return true
+              } catch (e) {
+                toast.error((e as Error).message)
+                return false
+              }
+            }}
+          />
         </motion.article>
       </ScrollArea>
 
