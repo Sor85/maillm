@@ -4,9 +4,11 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import {
+  IconAlertCircle,
   IconArrowLeft,
   IconCheck,
   IconChevronDown,
+  IconCopy,
   IconDeviceDesktop,
   IconInbox,
   IconLoader2,
@@ -16,6 +18,7 @@ import {
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { CUSTOM_PRESET, MAIL_PRESETS, presetById, presetFor, type MailPreset } from "@/lib/mail/presets"
+import { connectionHint, type ConnectionHint } from "@/lib/mail/hints"
 import { api } from "@/lib/fetcher"
 import type { AccountSummary, Serialized } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
@@ -80,22 +83,37 @@ function PresetGlyph({ preset, size = 36 }: { preset: MailPreset; size?: number 
   )
 }
 
-/** 连接测试示意：本机 → IMAP（收信）/ SMTP（发信）两条链路分别显示状态。 */
-function ConnectionDiagram({ phase, check, form }: { phase: Phase; check: Check | null; form: Form }) {
+/** 连接测试示意：本机 → IMAP（收信）/ SMTP（发信）两条链路分别显示状态，失败原因合并显示在下方。 */
+function ConnectionDiagram({ phase, check, form, providerHint }: { phase: Phase; check: Check | null; form: Form; providerHint?: string }) {
   const lanes = [
     { key: "imap" as const, label: "收信 IMAP", host: `${form.imapHost || "—"}:${form.imapPort}`, icon: IconInbox },
     { key: "smtp" as const, label: "发信 SMTP", host: `${form.smtpHost || "—"}:${form.smtpPort}`, icon: IconSend },
   ]
+  // 同一原因导致两条链路都失败时（如密码错误）只说明一次
+  const issues: { hint: ConnectionHint; lanes: string[]; raws: { lane: string; text: string }[] }[] = []
+  for (const l of lanes) {
+    const raw = check?.[l.key]
+    if (!raw) continue
+    const hint = connectionHint(raw, providerHint)
+    const same = issues.find((i) => i.hint.title === hint.title)
+    const short = l.label.split(" ")[1]
+    if (same) {
+      same.lanes.push(short)
+      same.raws.push({ lane: short, text: raw })
+    } else {
+      issues.push({ hint, lanes: [short], raws: [{ lane: short, text: raw }] })
+    }
+  }
   return (
-    <div className="space-y-2 rounded-xl bg-muted/50 p-3 ring-1 ring-border/60">
-      {lanes.map((l) => {
-        const err = check?.[l.key]
-        const state = phase === "testing" ? "testing" : !check ? "idle" : err ? "fail" : "ok"
-        const color = state === "ok" ? "var(--status-good)" : state === "fail" ? "var(--status-critical)" : "var(--muted-foreground)"
-        const Icon = l.icon
-        return (
-          <div key={l.key}>
-            <div className="flex items-center gap-2">
+    <div className="overflow-hidden rounded-xl bg-muted/50">
+      <div className="space-y-2 p-3">
+        {lanes.map((l) => {
+          const err = check?.[l.key]
+          const state = phase === "testing" ? "testing" : !check ? "idle" : err ? "fail" : "ok"
+          const color = state === "ok" ? "var(--status-good)" : state === "fail" ? "var(--status-critical)" : "var(--muted-foreground)"
+          const Icon = l.icon
+          return (
+            <div key={l.key} className="flex items-center gap-2">
               <span className="flex size-7 items-center justify-center rounded-lg bg-card ring-1 ring-border">
                 <IconPlugConnected className="size-3.5 text-muted-foreground" />
               </span>
@@ -124,14 +142,66 @@ function ConnectionDiagram({ phase, check, form }: { phase: Phase; check: Check 
                 )}
               </span>
               <div className="w-[150px] min-w-0">
-                <div className="text-[12px] font-medium">{l.label}</div>
+                <div className="flex items-center gap-1.5 text-[12px] font-medium">
+                  {l.label}
+                  {err && <span className="text-[11px] font-normal text-[var(--status-critical)]">{connectionHint(err).label}</span>}
+                </div>
                 <div className="truncate font-mono text-[10.5px] text-muted-foreground">{l.host}</div>
               </div>
             </div>
-            {err && <p className="mt-1 ml-9 text-[11.5px] leading-4 break-all text-[var(--status-critical)]">{err}</p>}
+          )
+        })}
+      </div>
+      {issues.map((i) => (
+        <ConnectionIssue key={i.hint.title} hint={i.hint} lanes={i.lanes} raws={i.raws} />
+      ))}
+    </div>
+  )
+}
+
+/** 一条失败原因：中文说明 + 处理建议，服务器原文默认收起。 */
+function ConnectionIssue({ hint, lanes, raws }: { hint: ConnectionHint; lanes: string[]; raws: { lane: string; text: string }[] }) {
+  const [open, setOpen] = React.useState(false)
+  const [copied, setCopied] = React.useState(false)
+  const rawText = raws.map((r) => (raws.length > 1 ? `[${r.lane}] ${r.text}` : r.text)).join("\n")
+  async function copy() {
+    await navigator.clipboard.writeText(rawText)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1500)
+  }
+  return (
+    <div className="border-t border-[color-mix(in_oklab,var(--status-critical)_18%,transparent)] bg-[color-mix(in_oklab,var(--status-critical)_6%,transparent)] px-3 py-2.5">
+      <div className="flex items-start gap-2">
+        <IconAlertCircle className="mt-px size-4 shrink-0 text-[var(--status-critical)]" />
+        <div className="min-w-0 flex-1">
+          <div className="text-[12.5px] leading-[18px] font-medium">
+            {hint.title}
+            <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{lanes.join(" / ")}</span>
           </div>
-        )
-      })}
+          <p className="mt-0.5 text-[12px] leading-[18px] text-muted-foreground">{hint.fix}</p>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="mt-1.5 inline-flex items-center gap-0.5 text-[11.5px] text-muted-foreground hover:text-foreground"
+            aria-expanded={open}
+          >
+            <IconChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
+            服务器返回信息
+          </button>
+          <AnimatePresence initial={false}>
+            {open && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                <div className="relative mt-1.5 rounded-lg bg-card px-2.5 py-2 pr-9 font-mono text-[10.5px] leading-4 break-all whitespace-pre-wrap text-muted-foreground ring-1 ring-border">
+                  {rawText}
+                  <Button type="button" variant="ghost" size="icon-xs" onClick={copy} className="absolute top-1 right-1" aria-label="复制服务器返回信息">
+                    {copied ? <IconCheck className="text-[var(--status-good)]" /> : <IconCopy />}
+                  </Button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </div>
     </div>
   )
 }
@@ -334,7 +404,7 @@ export function AccountDialog({
                 <AnimatePresence initial={false}>
                   {advanced && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-2.5 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+                      <div className="space-y-2.5 rounded-xl bg-muted/40 p-3">
                         {(
                           [
                             ["imap", "IMAP"],
@@ -371,7 +441,7 @@ export function AccountDialog({
                   )}
                 </AnimatePresence>
 
-                {(phase !== "idle" || check) && <ConnectionDiagram phase={phase} check={check} form={form} />}
+                {(phase !== "idle" || check) && <ConnectionDiagram phase={phase} check={check} form={form} providerHint={preset.hint} />}
               </div>
 
               <div className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
