@@ -213,3 +213,9 @@
   background-size: 200% 100%;
   animation: shimmer 1.8s linear infinite;
 }
+
+/* 引导页汇聚示意图：流光沿路径移动，交给 CSS 动画驱动，避免逐帧 JS 更新 */
+@keyframes flow-dash {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -414; }
+}

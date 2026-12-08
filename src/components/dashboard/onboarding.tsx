@@ -38,16 +38,14 @@ function FlowIllustration() {
         return (
           <g key={p.id}>
             <path d={d} fill="none" stroke="var(--border)" strokeWidth={1.5} />
-            <motion.path
+            <path
               d={d}
               fill="none"
               stroke={p.brand}
               strokeWidth={2}
               strokeLinecap="round"
               strokeDasharray="14 400"
-              initial={{ strokeDashoffset: 0 }}
-              animate={{ strokeDashoffset: -414 }}
-              transition={{ duration: 2.6, repeat: Infinity, ease: "easeIn", delay: i * 0.45 }}
+              style={{ animation: `flow-dash 2.6s ease-in ${i * 0.45}s infinite` }}
             />
             <rect x={20} y={y - 14} width={44} height={28} rx={8} fill="var(--card)" stroke="var(--border)" />
             <path d={`M 30 ${y - 6} l 12 8 l 12 -8`} fill="none" stroke={p.brand} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
@@ -61,16 +59,14 @@ function FlowIllustration() {
         return (
           <g key={o.label}>
             <path d={d} fill="none" stroke="var(--border)" strokeWidth={1.5} />
-            <motion.path
+            <path
               d={d}
               fill="none"
               stroke={o.color}
               strokeWidth={2}
               strokeLinecap="round"
               strokeDasharray="14 400"
-              initial={{ strokeDashoffset: 0 }}
-              animate={{ strokeDashoffset: -414 }}
-              transition={{ duration: 2.2, repeat: Infinity, ease: "easeOut", delay: 1.2 + i * 0.35 }}
+              style={{ animation: `flow-dash 2.2s ease-out ${1.2 + i * 0.35}s infinite` }}
             />
             <rect x={W - 96} y={y - 13} width={72} height={26} rx={13} fill="var(--card)" stroke="var(--border)" />
             <circle cx={W - 82} cy={y} r={4} fill={o.color} />
@@ -80,12 +76,7 @@ function FlowIllustration() {
           </g>
         )
       })}
-      <motion.g
-        initial={{ scale: 0.9 }}
-        animate={{ scale: [0.96, 1.03, 0.96] }}
-        transition={{ duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
-        style={{ transformOrigin: `${cx}px ${cy}px` }}
-      >
+      <g>
         <rect x={cx - 34} y={cy - 34} width={68} height={68} rx={20} fill="var(--primary)" />
         <path
           transform={`translate(${cx - 34} ${cy - 34}) scale(2.125)`}
@@ -98,7 +89,7 @@ function FlowIllustration() {
         />
         <circle cx={cx + 17} cy={cy - 17} r={8.5} fill="var(--primary)" />
         <circle cx={cx + 17} cy={cy - 17} r={5.5} fill="var(--ai)" />
-      </motion.g>
+      </g>
     </svg>
   )
 }
