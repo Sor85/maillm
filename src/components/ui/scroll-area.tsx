@@ -12,11 +12,14 @@ function ScrollArea({
   viewportRef,
   children,
   orientation = "vertical",
+  underBar = false,
   ...props
 }: React.ComponentProps<typeof ScrollAreaPrimitive.Root> & {
   viewportClassName?: string
   viewportRef?: React.Ref<HTMLDivElement>
   orientation?: "vertical" | "horizontal" | "both"
+  /** 位于 GlassFrame 的浮动顶栏下方：内容顶部让出 --bar-h，滚动条从顶栏下沿开始，吸顶元素用 top: var(--bar-h) */
+  underBar?: boolean
 }) {
   return (
     <ScrollAreaPrimitive.Root
@@ -31,12 +34,15 @@ function ScrollArea({
         data-slot="scroll-area-viewport"
         className={cn(
           "size-full rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&>div]:!block",
+          underBar && "scroll-pt-(--bar-h)",
           viewportClassName
         )}
       >
+        {/* 用占位块而非视口内边距让出顶栏：各浏览器对滚动容器内边距与 sticky 的处理不一，占位块下吸顶元素统一用 top: var(--bar-h) */}
+        {underBar && <div aria-hidden className="h-(--bar-h)" />}
         {children}
       </ScrollAreaPrimitive.Viewport>
-      {orientation !== "horizontal" && <ScrollBar orientation="vertical" />}
+      {orientation !== "horizontal" && <ScrollBar orientation="vertical" className={underBar ? "mt-(--bar-h)" : undefined} />}
       {orientation !== "vertical" && <ScrollBar orientation="horizontal" />}
       <ScrollAreaPrimitive.Corner />
     </ScrollAreaPrimitive.Root>

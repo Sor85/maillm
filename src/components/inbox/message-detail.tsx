@@ -35,6 +35,7 @@ import { UnsubscribeSheet, startUnsubscribe, type UnsubscribeTarget } from "@/co
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { GlassFrame } from "@/components/shell/glass-frame"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MailBody } from "./mail-body"
@@ -300,28 +301,30 @@ export function MessageDetailPane({
   }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center gap-1 border-b px-4 py-2">
-        {m.account && (
-          <span className="mr-auto inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
-            <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--series-${(m.account.color % 8) + 1})` }} />
-            <span className="truncate">{m.account.email}</span>
-          </span>
-        )}
-        <ToolButton label={m.seen ? "标为未读 (U)" : "标为已读 (U)"} onClick={() => patch({ seen: !m.seen })}>
-          {m.seen ? <IconMail /> : <IconMailOpened />}
-        </ToolButton>
-        <ToolButton label={m.flagged ? "取消标记 (S)" : "标记 (S)"} onClick={() => patch({ flagged: !m.flagged })} active={m.flagged}>
-          {m.flagged ? <IconFlagFilled /> : <IconFlag />}
-        </ToolButton>
-        <Button size="sm" variant="outline" className="ml-1" onClick={() => setReplyOpen(true)}>
-          <IconArrowBackUp />
-          AI 回复
-          <Kbd className="ml-0.5">R</Kbd>
-        </Button>
-      </div>
-
-      <ScrollArea className="min-h-0 flex-1">
+    <GlassFrame
+      bar={
+        <div className="flex items-center gap-1 px-4 py-2">
+          {m.account && (
+            <span className="mr-auto inline-flex min-w-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+              <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--series-${(m.account.color % 8) + 1})` }} />
+              <span className="truncate">{m.account.email}</span>
+            </span>
+          )}
+          <ToolButton label={m.seen ? "标为未读 (U)" : "标为已读 (U)"} onClick={() => patch({ seen: !m.seen })}>
+            {m.seen ? <IconMail /> : <IconMailOpened />}
+          </ToolButton>
+          <ToolButton label={m.flagged ? "取消标记 (S)" : "标记 (S)"} onClick={() => patch({ flagged: !m.flagged })} active={m.flagged}>
+            {m.flagged ? <IconFlagFilled /> : <IconFlag />}
+          </ToolButton>
+          <Button size="sm" variant="outline" className="ml-1" onClick={() => setReplyOpen(true)}>
+            <IconArrowBackUp />
+            AI 回复
+            <Kbd className="ml-0.5">R</Kbd>
+          </Button>
+        </div>
+      }
+    >
+      <ScrollArea className="min-h-0 flex-1" underBar>
         <motion.article
           key={m.id}
           initial={{ opacity: 0, y: 6 }}
@@ -393,6 +396,6 @@ export function MessageDetailPane({
         }}
         onJobChange={(jobId) => setSheet((s) => (s ? { ...s, jobId } : s))}
       />
-    </div>
+    </GlassFrame>
   )
 }

@@ -12,6 +12,7 @@ import {
   IconInfoCircle,
   IconLock,
   IconMail,
+  IconPalette,
   IconPencil,
   IconPlus,
   IconRefresh,
@@ -47,6 +48,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { AccountDialog } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
+import { AppearanceSettings } from "./appearance-settings"
 import { AboutSettings } from "./about-settings"
 import { AutomationSettings } from "./automation-settings"
 import { CategorySettings } from "./category-settings"
@@ -209,6 +211,7 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
     { id: "categories" as const, label: "分类", icon: IconCategory },
     { id: "automation" as const, label: "自动化", icon: IconBolt },
     { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
+    { id: "appearance" as const, label: "外观", icon: IconPalette },
     { id: "security" as const, label: "安全", icon: IconLock },
     { id: "about" as const, label: "关于", icon: IconInfoCircle },
   ]
@@ -301,6 +304,8 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
               <AutomationSettings />
             ) : tab === "reading" ? (
               <ReadingSettings />
+            ) : tab === "appearance" ? (
+              <AppearanceSettings />
             ) : tab === "security" ? (
               <SecuritySettings />
             ) : (

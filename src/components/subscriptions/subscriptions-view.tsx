@@ -430,7 +430,7 @@ export function SubscriptionsView() {
           {multi && <AccountTabs accounts={accounts!} subs={all} value={accountId} onChange={setAccount} />}
           <Overview subs={subs} />
 
-          <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 bg-background/85 px-6 py-3 backdrop-blur">
+          <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 bg-background px-6 py-3">
             <div className="flex rounded-lg bg-muted p-0.5">
               {(
                 [

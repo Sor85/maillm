@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation"
 
-export type SettingsTab = "accounts" | "ai" | "categories" | "automation" | "reading" | "security" | "about"
-export const SETTINGS_TABS: SettingsTab[] = ["accounts", "ai", "categories", "automation", "reading", "security", "about"]
+export type SettingsTab = "accounts" | "ai" | "categories" | "automation" | "reading" | "appearance" | "security" | "about"
+export const SETTINGS_TABS: SettingsTab[] = ["accounts", "ai", "categories", "automation", "reading", "appearance", "security", "about"]
 
 /**
  * 设置以模态窗口呈现，状态放在地址参数 `settings=<页签>` 上：任意页面都能打开，刷新后保持打开。

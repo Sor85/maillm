@@ -111,6 +111,7 @@ export function MessageList({
   accounts,
   showAccount,
   empty,
+  underBar = false,
 }: {
   items: ListItem[]
   selectedId: number | null
@@ -122,6 +123,8 @@ export function MessageList({
   accounts?: Serialized<AccountSummary>[]
   showAccount: boolean
   empty: React.ReactNode
+  /** 列表位于 GlassFrame 的浮动顶栏下方 */
+  underBar?: boolean
 }) {
   const viewport = React.useRef<HTMLDivElement>(null)
   const sentinel = React.useRef<HTMLDivElement>(null)
@@ -157,7 +160,7 @@ export function MessageList({
   }, [items])
 
   return (
-    <ScrollArea className="min-h-0 flex-1" viewportRef={viewport}>
+    <ScrollArea className="min-h-0 flex-1" viewportRef={viewport} underBar={underBar}>
       <div className="px-2 pr-3 pb-3">
         {loading && !items.length ? (
           <div className="space-y-1 pt-1">
@@ -178,7 +181,7 @@ export function MessageList({
           <>
             {groups.map((g) => (
               <section key={g.label}>
-                <h3 className="sticky top-0 z-10 bg-background/85 px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground backdrop-blur">
+                <h3 className={cn("glass-bar sticky z-10 px-3 pt-3 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground", underBar ? "top-(--bar-h)" : "top-0")}>
                   {g.label}
                 </h3>
                 <AnimatePresence initial={false}>

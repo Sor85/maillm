@@ -219,3 +219,17 @@
   from { stroke-dashoffset: 0; }
   to { stroke-dashoffset: -414; }
 }
+
+/*
+ * 顶栏毛玻璃：顶栏浮在滚动内容上方，内容滚到其下方时透出模糊。
+ * 底色取 --bar-bg（默认页面背景，所在面板另有底色时覆盖）；关闭开关（html[data-glass="off"]）或浏览器不支持 backdrop-filter 时为不透明底色。
+ */
+@utility glass-bar {
+  background-color: var(--bar-bg, var(--background));
+  @supports (backdrop-filter: blur(1px)) {
+    html:not([data-glass="off"]) & {
+      background-color: color-mix(in oklab, var(--bar-bg, var(--background)) 72%, transparent);
+      backdrop-filter: blur(16px) saturate(1.6);
+    }
+  }
+}

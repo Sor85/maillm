@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { GlassFrame } from "@/components/shell/glass-frame"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { NO_PASSWORD_MANAGER } from "@/lib/password-manager"
 import { InboxFilters } from "./inbox-filters"
@@ -218,84 +219,100 @@ export function InboxView() {
     <div className="flex min-h-0 flex-1">
       {/* 筛选栏 */}
       <aside className="hidden w-[228px] shrink-0 flex-col border-r bg-muted/30 xl:flex">
-        <div className="flex h-[57px] shrink-0 items-center gap-2.5 border-b px-5">
-          <IconInbox className="size-[18px] text-muted-foreground" stroke={1.75} />
-          <h1 className="text-[15px] font-semibold tracking-tight">收件箱</h1>
-        </div>
-        <ScrollArea className="min-h-0 flex-1">{filters}</ScrollArea>
+        <GlassFrame
+          barClassName="[--bar-bg:color-mix(in_oklab,var(--muted)_30%,var(--background))]"
+          bar={
+            <div className="flex h-[56px] items-center gap-2.5 px-5">
+              <IconInbox className="size-[18px] text-muted-foreground" stroke={1.75} />
+              <h1 className="text-[15px] font-semibold tracking-tight">收件箱</h1>
+            </div>
+          }
+        >
+          <ScrollArea className="min-h-0 flex-1" underBar>
+            {filters}
+          </ScrollArea>
+        </GlassFrame>
       </aside>
 
       {/* 列表 */}
       <section className={cn("flex min-w-0 shrink-0 flex-col border-r lg:w-[380px]", selectedId ? "hidden lg:flex" : "flex w-full")}>
-        <div className="flex h-[57px] shrink-0 items-center gap-2 border-b px-3">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon-sm" className="xl:hidden" aria-label="筛选">
-                <IconAdjustmentsHorizontal />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-[248px] p-0">
-              <ScrollArea className="max-h-[70vh]" viewportClassName="max-h-[70vh]">
-                {filters}
-              </ScrollArea>
-            </PopoverContent>
-          </Popover>
-          <div className="relative flex h-8 min-w-0 flex-1 items-center rounded-lg bg-muted/70 ring-1 ring-transparent transition focus-within:bg-background focus-within:ring-ring/40">
-            <IconSearch className="ml-2.5 size-4 shrink-0 text-muted-foreground" />
-            <input
-              {...NO_PASSWORD_MANAGER}
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={account ? `搜索 ${account.name || account.email}` : "搜索主题、发件人、AI 摘要"}
-              className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/80"
-            />
-            {query ? (
-              <button type="button" onClick={() => setQuery("")} className="mr-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="清除搜索">
-                <IconX className="size-3.5" />
-              </button>
-            ) : (
-              <Kbd className="mr-2">/</Kbd>
-            )}
-          </div>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon-sm" onClick={markAllRead} disabled={!unreadInView} aria-label="当前列表全部标为已读">
-                <IconChecks />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>当前列表全部标为已读</TooltipContent>
-          </Tooltip>
-        </div>
-        {activeChips.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 border-b px-3 py-2">
-            {activeChips.map((c) => (
-              <span key={c.key} className="inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-accent pr-1 pl-2.5 text-[11.5px] text-accent-foreground">
-                <span className="truncate">{c.label}</span>
-                <button type="button" onClick={() => setFilter({ [c.key]: undefined })} className="rounded-full p-0.5 hover:bg-background/60" aria-label="移除筛选">
-                  <IconX className="size-3" />
-                </button>
-              </span>
-            ))}
-          </div>
-        )}
-        <MessageList
-          items={items}
-          selectedId={selectedId}
-          onSelect={select}
-          loading={isLoading}
-          loadingMore={loadingMore}
-          hasMore={hasMore}
-          onLoadMore={() => !isValidating && void setSize(size + 1)}
-          accounts={accounts}
-          showAccount={!filter.accountId && (accounts?.length ?? 0) > 1}
-          empty={
-            <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-[12.5px] text-muted-foreground">
-              <IconInbox className="size-8 opacity-40" stroke={1.4} />
-              {accounts && accounts.length === 0 ? "尚未添加邮箱" : "没有符合条件的邮件"}
-            </div>
+        <GlassFrame
+          bar={
+            <>
+              <div className="flex h-[56px] items-center gap-2 px-3">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" className="xl:hidden" aria-label="筛选">
+                      <IconAdjustmentsHorizontal />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-[248px] p-0">
+                    <ScrollArea className="max-h-[70vh]" viewportClassName="max-h-[70vh]">
+                      {filters}
+                    </ScrollArea>
+                  </PopoverContent>
+                </Popover>
+                <div className="relative flex h-8 min-w-0 flex-1 items-center rounded-lg bg-muted/70 ring-1 ring-transparent transition focus-within:bg-background focus-within:ring-ring/40">
+                  <IconSearch className="ml-2.5 size-4 shrink-0 text-muted-foreground" />
+                  <input
+                    {...NO_PASSWORD_MANAGER}
+                    ref={searchRef}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={account ? `搜索 ${account.name || account.email}` : "搜索主题、发件人、AI 摘要"}
+                    className="h-full min-w-0 flex-1 bg-transparent px-2 text-[13px] outline-none placeholder:text-muted-foreground/80"
+                  />
+                  {query ? (
+                    <button type="button" onClick={() => setQuery("")} className="mr-1.5 rounded p-0.5 text-muted-foreground hover:text-foreground" aria-label="清除搜索">
+                      <IconX className="size-3.5" />
+                    </button>
+                  ) : (
+                    <Kbd className="mr-2">/</Kbd>
+                  )}
+                </div>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button variant="ghost" size="icon-sm" onClick={markAllRead} disabled={!unreadInView} aria-label="当前列表全部标为已读">
+                      <IconChecks />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>当前列表全部标为已读</TooltipContent>
+                </Tooltip>
+              </div>
+              {activeChips.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 border-t px-3 py-2">
+                  {activeChips.map((c) => (
+                    <span key={c.key} className="inline-flex h-6 max-w-full items-center gap-1 rounded-full bg-accent pr-1 pl-2.5 text-[11.5px] text-accent-foreground">
+                      <span className="truncate">{c.label}</span>
+                      <button type="button" onClick={() => setFilter({ [c.key]: undefined })} className="rounded-full p-0.5 hover:bg-background/60" aria-label="移除筛选">
+                        <IconX className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </>
           }
-        />
+        >
+          <MessageList
+            items={items}
+            selectedId={selectedId}
+            onSelect={select}
+            loading={isLoading}
+            loadingMore={loadingMore}
+            hasMore={hasMore}
+            onLoadMore={() => !isValidating && void setSize(size + 1)}
+            accounts={accounts}
+            underBar
+            showAccount={!filter.accountId && (accounts?.length ?? 0) > 1}
+            empty={
+              <div className="flex flex-col items-center gap-2 px-6 py-16 text-center text-[12.5px] text-muted-foreground">
+                <IconInbox className="size-8 opacity-40" stroke={1.4} />
+                {accounts && accounts.length === 0 ? "尚未添加邮箱" : "没有符合条件的邮件"}
+              </div>
+            }
+          />
+        </GlassFrame>
       </section>
 
       {/* 详情 */}
