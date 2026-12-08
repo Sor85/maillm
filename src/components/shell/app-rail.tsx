@@ -137,7 +137,7 @@ export function AppRail() {
                 className="relative block rounded-full transition-transform hover:scale-105"
                 aria-label={a.email}
               >
-                <AccountAvatar name={a.name} email={a.email} provider={a.provider} size={40} />
+                <AccountAvatar name={a.name} email={a.email} provider={a.provider} src={a.avatar} size={40} />
                 {a.unread > 0 && (
                   <span className="absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-background px-1 text-[9px] font-semibold text-foreground ring-1 ring-border">
                     {a.unread > 99 ? "99+" : a.unread}

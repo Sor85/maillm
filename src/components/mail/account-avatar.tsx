@@ -45,17 +45,36 @@ function fusedPath(a: typeof MAIN, b: typeof BADGE, rf: number) {
 const SHAPE = fusedPath(MAIN, BADGE, FILLET)
 const pct = (v: number) => `${(v / 40) * 100}%`
 
-/** 邮箱账户头像：渐变字母圆与服务商 logo 徽标融为一体。 */
+/** 预加载头像图片，加载成功后才返回地址；无地址或加载失败时返回 null，继续显示字母 */
+function useLoadedImage(src?: string | null) {
+  const [loaded, setLoaded] = React.useState<string | null>(null)
+  React.useEffect(() => {
+    if (!src) return
+    let alive = true
+    const img = new Image()
+    img.onload = () => alive && setLoaded(src)
+    img.src = src
+    return () => {
+      alive = false
+    }
+  }, [src])
+  return src && loaded === src ? src : null
+}
+
+/** 邮箱账户头像：渐变字母圆（或头像照片）与服务商 logo 徽标融为一体。 */
 export function AccountAvatar({
   name,
   email,
   provider,
+  src,
   size = 40,
   className,
 }: {
   name?: string | null
   email: string
   provider: string
+  /** 头像图片地址，见 /api/accounts/[id]/avatar */
+  src?: string | null
   size?: number
   className?: string
 }) {
@@ -64,6 +83,7 @@ export function AccountAvatar({
   const logo = PROVIDER_LOGOS[provider]
   const [failed, setFailed] = React.useState(false)
   const showLogo = logo && !failed
+  const photo = useLoadedImage(src)
   const disk = BADGE.r - BADGE_INSET
   return (
     <span className={cn("relative block shrink-0 select-none", className)} style={{ width: size, height: size }}>
@@ -75,9 +95,27 @@ export function AccountAvatar({
           </linearGradient>
         </defs>
         <path d={SHAPE} fill={`url(#${id})`} />
+        {photo && (
+          <>
+            <clipPath id={`${id}-clip`}>
+              <path d={SHAPE} />
+            </clipPath>
+            {/* 照片以字母圆为中心铺满，徽标与字母圆之间的过渡区域也由照片填充 */}
+            <image
+              href={photo}
+              x={MAIN.x - 20}
+              y={MAIN.y - 20}
+              width={40}
+              height={40}
+              preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#${id}-clip)`}
+            />
+          </>
+        )}
         <circle cx={BADGE.x} cy={BADGE.y} r={disk} fill="white" />
       </svg>
       <span
+        hidden={!!photo}
         className="absolute flex items-center justify-center font-semibold text-white"
         style={{
           left: pct(MAIN.x - MAIN.r),

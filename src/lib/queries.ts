@@ -3,6 +3,7 @@ import "server-only"
 import { and, count, desc, eq, gte, inArray, isNotNull, like, lt, or, sql } from "drizzle-orm"
 import { accounts, db, messages, ready, unsubscribeJobs, type MailCategory, type UnsubscribeInfo } from "@/lib/db"
 import { isSyncing } from "@/lib/mail/client"
+import { customAvatarVersion } from "@/lib/avatars"
 import { queueState } from "@/lib/ai/queue"
 import { unsubscribeMethods } from "@/lib/unsubscribe/parse"
 
@@ -119,7 +120,13 @@ export async function listAccounts() {
     .leftJoin(messages, eq(messages.accountId, accounts.id))
     .groupBy(accounts.id)
     .orderBy(accounts.id)
-  return rows.map((r) => ({ ...r, syncing: isSyncing(r.id) }))
+  return Promise.all(
+    rows.map(async (r) => {
+      const version = await customAvatarVersion(r.id)
+      // 版本号随自定义头像变化，浏览器可长期缓存头像
+      return { ...r, syncing: isSyncing(r.id), customAvatar: version !== null, avatar: `/api/accounts/${r.id}/avatar?v=${version ?? 0}` }
+    })
+  )
 }
 
 export type AccountSummary = Awaited<ReturnType<typeof listAccounts>>[number]

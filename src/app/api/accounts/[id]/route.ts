@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm"
+import { removeCustomAvatar } from "@/lib/avatars"
 import { encrypt } from "@/lib/crypto"
 import { accounts, db, ready } from "@/lib/db"
 import { handle, idOf, json } from "@/lib/api"
@@ -20,5 +21,6 @@ export const DELETE = handle(async (_req: Request, ctx: RouteContext<"/api/accou
   await ready()
   const id = idOf((await ctx.params).id)
   await db.delete(accounts).where(eq(accounts.id, id))
+  await removeCustomAvatar(id)
   return json({ ok: true })
 })

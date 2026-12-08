@@ -21,11 +21,11 @@ import {
   IconX,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { presetById } from "@/lib/mail/presets"
 import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
 import { useAccounts, useAISettings, type AccountSummary, type Serialized } from "@/hooks/use-data"
 import { Ring } from "@/components/mail/indicators"
+import { AccountAvatar } from "@/components/mail/account-avatar"
 import { clearSettingsAdd, closeSettings, setSettingsTab, useSettingsModal, type SettingsTab } from "@/hooks/use-settings-modal"
 import {
   AlertDialog,
@@ -43,7 +43,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ActivePill, LayoutReady } from "@/components/ui/active-pill"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
-import { AccountDialog, PresetGlyph } from "./account-dialog"
+import { AccountDialog } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
 import { AboutSettings } from "./about-settings"
@@ -66,13 +66,12 @@ function AccountCard({
   syncing: boolean
 }) {
   const color = `var(--series-${(a.color % 8) + 1})`
-  const preset = presetById(a.provider)
   const busy = syncing || a.syncing
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
       <div className="flex items-start gap-3 p-4 pt-5">
-        <PresetGlyph key={preset.id} preset={preset} size={40} />
+        <AccountAvatar name={a.name} email={a.email} provider={a.provider} src={a.avatar} size={40} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold">{a.name || a.email}</div>
           <div className="truncate text-[12px] text-muted-foreground">{a.email}</div>

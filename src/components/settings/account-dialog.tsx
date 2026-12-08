@@ -3,6 +3,7 @@
 import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
+import { mutate } from "swr"
 import {
   IconAlertCircle,
   IconArrowLeft,
@@ -13,7 +14,9 @@ import {
   IconInbox,
   IconLoader2,
   IconMail,
+  IconPhotoUp,
   IconPlugConnected,
+  IconRestore,
   IconSend,
   IconX,
 } from "@tabler/icons-react"
@@ -21,6 +24,7 @@ import { cn } from "cn"
 import { CUSTOM_PRESET, MAIL_PRESETS, PROVIDER_LOGOS, presetById, presetFor, type MailPreset } from "@/lib/mail/presets"
 import { connectionHint, type ConnectionHint } from "@/lib/mail/hints"
 import { api } from "@/lib/fetcher"
+import { AccountAvatar } from "@/components/mail/account-avatar"
 import type { AccountSummary, Serialized } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -209,6 +213,84 @@ function ConnectionIssue({ hint, lanes, raws }: { hint: ConnectionHint; lanes: s
   )
 }
 
+/** 选中的图片居中裁成正方形并缩放到 256px，转为 PNG 后上传 */
+async function toAvatarPng(file: File) {
+  const bitmap = await createImageBitmap(file)
+  const side = Math.min(bitmap.width, bitmap.height)
+  const out = Math.min(256, side)
+  const canvas = document.createElement("canvas")
+  canvas.width = canvas.height = out
+  canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, out, out)
+  bitmap.close()
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("图片处理失败"))), "image/png"))
+}
+
+/** 账户头像：预览 + 上传自定义头像 / 恢复自动获取（QQ 头像或 Gravatar，均无时显示字母） */
+function AvatarField({ account }: { account: Serialized<AccountSummary> }) {
+  const [state, setState] = React.useState({ src: account.avatar, custom: account.customAvatar })
+  const [busy, setBusy] = React.useState(false)
+  const input = React.useRef<HTMLInputElement>(null)
+
+  async function run(init: RequestInit, done: string) {
+    setBusy(true)
+    try {
+      await api(`/api/accounts/${account.id}/avatar`, init)
+      const list = await mutate<Serialized<AccountSummary>[]>("/api/accounts")
+      const next = list?.find((a) => a.id === account.id)
+      if (next) setState({ src: next.avatar, custom: next.customAvatar })
+      toast.success(done)
+    } catch (e) {
+      toast.error((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function upload(file: File) {
+    let body: Blob
+    try {
+      body = await toAvatarPng(file)
+    } catch {
+      toast.error("无法读取该图片", { description: "支持 PNG、JPEG、GIF、WebP 格式" })
+      return
+    }
+    await run({ method: "PUT", body, headers: { "Content-Type": "image/png" } }, "头像已更新")
+  }
+
+  return (
+    <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3">
+      <AccountAvatar name={account.name} email={account.email} provider={account.provider} src={state.src} size={44} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium">头像</div>
+        <div className="text-[11.5px] leading-4 text-muted-foreground">
+          {state.custom ? "使用自定义头像" : "自动获取 QQ 头像或 Gravatar，均无时显示首字母"}
+        </div>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/gif,image/webp"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ""
+          if (file) void upload(file)
+        }}
+      />
+      {state.custom && (
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => run({ method: "DELETE" }, "已恢复自动获取的头像")}>
+          <IconRestore />
+          恢复默认
+        </Button>
+      )}
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? <IconLoader2 className="animate-spin" /> : <IconPhotoUp />}
+        上传
+      </Button>
+    </div>
+  )
+}
+
 function NumField({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
   return <Input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "")) || 0)} className="w-20" />
 }
@@ -376,6 +458,7 @@ export function AccountDialog({
               </DialogHeader>
 
               <div className="space-y-3 px-5 pb-4">
+                {editing && <AvatarField account={account!} />}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="col-span-2 space-y-1.5">
                     <Label htmlFor="acc-email">邮箱地址</Label>
