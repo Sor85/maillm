@@ -1,9 +1,9 @@
 import "server-only"
 
-import { and, desc, eq, gte } from "drizzle-orm"
+import { and, desc, eq, gt, gte } from "drizzle-orm"
 import { z } from "zod"
 import { db, messages, ready } from "@/lib/db"
-import { getSetting, setSetting } from "@/lib/settings"
+import { getAISettings, getSetting, setSetting } from "@/lib/settings"
 import { getModel } from "./model"
 import { generateStructured } from "./structured"
 
@@ -32,6 +32,49 @@ export type Digest = Omit<z.infer<typeof digestSchema>, "highlights"> & {
 export async function getCachedDigest() {
   return getSetting<Digest>("digest")
 }
+
+const STALE_MS = 6 * 3600_000
+const RETRY_MS = 10 * 60_000
+
+const g = globalThis as unknown as { __maillmDigest?: { running: boolean; failedAt: number } }
+const auto = (g.__maillmDigest ??= { running: false, failedAt: 0 })
+
+/** 没有简报，或简报超过 6 小时且之后有新分析完成的邮件时需要重新生成；AI 未配置时不生成。 */
+async function needsRefresh(digest: Digest | null) {
+  const s = await getAISettings()
+  if (!s.model || !(s.apiKey || process.env.AI_API_KEY)) return false
+  if (!digest) return true
+  if (Date.now() - digest.generatedAt < STALE_MS) return false
+  await ready()
+  const [row] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(and(eq(messages.aiStatus, "done"), gt(messages.analyzedAt, new Date(digest.generatedAt))))
+    .limit(1)
+  return !!row
+}
+
+/**
+ * 概览页读取简报时按需在后台生成，只在有人查看时调用模型。
+ * 同一时间只跑一次；失败后 10 分钟内不再自动重试，避免每次轮询都请求模型。
+ */
+export async function digestState() {
+  const digest = (await getCachedDigest()) ?? null
+  if (!auto.running && Date.now() - auto.failedAt > RETRY_MS && (await needsRefresh(digest))) {
+    auto.running = true
+    void generateDigest(digest?.windowHours ?? 48)
+      .catch((e) => {
+        auto.failedAt = Date.now()
+        console.error("[maillm] auto digest failed", e)
+      })
+      .finally(() => {
+        auto.running = false
+      })
+  }
+  return { digest, generating: auto.running }
+}
+
+export type DigestState = Awaited<ReturnType<typeof digestState>>
 
 export async function generateDigest(windowHours = 48): Promise<Digest> {
   await ready()

@@ -3,7 +3,7 @@
 import * as React from "react"
 import useSWR, { type SWRConfiguration } from "swr"
 import useSWRInfinite from "swr/infinite"
-import type { Digest } from "@/lib/ai/digest"
+import type { Digest, DigestState } from "@/lib/ai/digest"
 import type { AnalysisOverview } from "@/lib/ai/queue"
 import { DEFAULT_CATEGORIES, findCategory, slotColor, type Category } from "@/lib/categories"
 import type { Automation, Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
@@ -38,8 +38,11 @@ export function useAnalysis(enabled: boolean) {
   })
 }
 
+/** 简报：服务端按需自动生成，生成期间加快轮询。 */
 export function useDigest() {
-  return useSWR<Digest | null>("/api/digest", fetcher)
+  return useSWR<DigestState>("/api/digest", fetcher, {
+    refreshInterval: (d) => (d?.generating ? 2000 : 0),
+  })
 }
 
 export interface MessageFilter {

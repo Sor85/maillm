@@ -87,19 +87,22 @@ const WINDOWS = [24, 48, 168]
 
 function DigestCard({ stats }: { stats?: DashboardStats }) {
   const categories = useCategories()
-  const { data: digest, isLoading, mutate } = useDigest()
-  const [busy, setBusy] = React.useState(false)
+  const { data, isLoading, mutate } = useDigest()
+  const digest = data?.digest
+  const [manual, setManual] = React.useState(false)
+  const busy = manual || !!data?.generating
   const [hours, setHours] = React.useState(48)
   const greeting = useGreeting()
 
   async function generate(h = hours) {
-    setBusy(true)
+    setManual(true)
     try {
-      await mutate(await api<Digest>("/api/digest", { method: "POST", json: { hours: h } }), { revalidate: false })
+      const next = await api<Digest>("/api/digest", { method: "POST", json: { hours: h } })
+      await mutate({ digest: next, generating: false }, { revalidate: false })
     } catch (e) {
       toast.error("简报生成失败", { description: (e as Error).message })
     } finally {
-      setBusy(false)
+      setManual(false)
     }
   }
 
@@ -115,13 +118,13 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
             <IconSunrise className="size-4" stroke={1.75} />
             {greeting} · AI 收件箱简报
           </div>
-          {isLoading ? (
+          {isLoading || (busy && !digest) ? (
             <Skeleton className="h-8 w-3/4" />
           ) : digest ? (
             <h2 className="text-[22px] leading-[1.35] font-semibold tracking-tight text-balance">{digest.headline}</h2>
           ) : (
             <h2 className="text-[22px] leading-[1.35] font-semibold tracking-tight text-muted-foreground">
-              还没有简报。生成一份，快速了解最近该关注什么。
+              还没有简报。打开概览时自动生成，也可手动生成。
             </h2>
           )}
         </div>
@@ -189,7 +192,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
       <div className="relative flex items-center gap-2 border-t border-border/70 bg-background/40 px-6 py-3">
         <AISpark />
         <span className="flex-1 truncate text-[12px] text-muted-foreground">
-          {digest ? `覆盖最近 ${digest.windowHours} 小时 · 生成于 ${ago(digest.generatedAt)}` : "基于每封邮件的 AI 分析结果汇总"}
+          {busy ? "正在生成简报…" : digest ? `覆盖最近 ${digest.windowHours} 小时 · 生成于 ${ago(digest.generatedAt)}` : "基于每封邮件的 AI 分析结果汇总"}
         </span>
         <div className="flex rounded-lg bg-muted p-0.5">
           {WINDOWS.map((h) => (
