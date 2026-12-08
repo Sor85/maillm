@@ -1,8 +1,10 @@
 import "server-only"
 
+import { and, count, desc, eq, isNotNull, ne } from "drizzle-orm"
 import { z } from "zod"
-import { SENDER_TYPE_IDS, type Category } from "@/lib/categories"
+import { SENDER_TYPE_IDS, findCategory, type Category } from "@/lib/categories"
 import { getCategories } from "@/lib/category-store"
+import { db, messages } from "@/lib/db"
 import type { Message } from "@/lib/db/schema"
 import { getModel } from "./model"
 import { generateStructured } from "./structured"
@@ -47,13 +49,43 @@ export function analysisSchema(categories: Category[]) {
 
 export type Analysis = z.infer<ReturnType<typeof analysisSchema>>
 
-/** 分类规则提示词：每行 id=名称：判定说明。 */
+/**
+ * 分类规则提示词：每行 id=名称：判定说明，后附判定原则。
+ * 判定说明之间常有交叉（如 GitHub 的项目评论既像「工作」又像「通知」），
+ * 判定原则要求按邮件性质与发送方式而非话题归类，保证同一平台的同类邮件分类一致。
+ */
 export function categoryRules(categories: Category[]) {
-  return `分类规则（category 填写 id）：\n${categories.map((c) => `${c.id}=${c.label}：${c.description}`).join("\n")}`
+  return [
+    "分类规则（category 填写 id）：",
+    ...categories.map((c) => `${c.id}=${c.label}：${c.description}`),
+    "判定原则：",
+    "1. 按邮件的性质与发送方式归类，不按话题归类；话题涉及工作、项目或金钱，不代表就属于对应分类。",
+    "2. 平台或系统自动发送的邮件（代码托管与 CI、工单与项目管理工具、日历、账户安全、物流状态等）归入描述系统通知的分类，即使内容是同事的评论或项目进展；只有真人直接写给收件人的邮件才按人际关系归类。",
+    "3. 同一平台的同类邮件（如同一仓库的议题、PR、评论通知）必须归入同一分类，不因单封内容的差异而改变。",
+    "4. 多个分类都说得通时，选判定说明与邮件性质最贴近的一个。",
+  ].join("\n")
+}
+
+/** 同一发件地址已分析邮件的分类分布，供模型保持一致；发件方分类不一致时也能看出多数归类。 */
+async function senderHistory(m: Message, categories: Category[]) {
+  const rows = await db
+    .select({ category: messages.category, n: count() })
+    .from(messages)
+    .where(and(eq(messages.fromAddress, m.fromAddress), eq(messages.aiStatus, "done"), isNotNull(messages.category), ne(messages.id, m.id)))
+    .groupBy(messages.category)
+    .orderBy(desc(count()))
+    .limit(3)
+  if (!rows.length) return null
+  const parts = rows.map((r) => {
+    const c = findCategory(categories, r.category)
+    return `${c.id}=${c.label} ${r.n} 封`
+  })
+  return `同一发件地址此前的分类：${parts.join("，")}。邮件性质相同时沿用多数分类，性质明显不同时（如营销邮件与账单）按本封内容判定。`
 }
 
 export async function analyzeMessage(m: Message, abortSignal?: AbortSignal): Promise<Analysis> {
   const [{ model, settings }, categories] = await Promise.all([getModel(), getCategories()])
+  const history = await senderHistory(m, categories)
   return generateStructured({
     model,
     schema: analysisSchema(categories),
@@ -70,6 +102,7 @@ export async function analyzeMessage(m: Message, abortSignal?: AbortSignal): Pro
       `主题：${m.subject}`,
       `日期：${m.date.toISOString()}`,
       `包含退订链接：${m.unsubscribe ? "是" : "否"}`,
+      ...(history ? [history] : []),
       "正文：",
       bodyForAI(m),
     ].join("\n"),

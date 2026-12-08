@@ -14,9 +14,16 @@ export const categoryInput = z.object({
   color: z.number().int().min(0).max(8),
 })
 
+/** 旧版默认判定说明 → 新版。只替换用户未改动过的原文，自定义说明保持不变。 */
+const LEGACY_DESCRIPTIONS: Record<string, string> = {
+  "同事、客户、项目协作": "同事、客户、合作方直接写来的工作邮件",
+  "系统通知、验证码、安全提醒、物流": "平台与系统自动发送的通知：代码托管与协作工具动态、验证码、安全提醒、物流",
+}
+
 export async function getCategories(): Promise<Category[]> {
   const stored = await getSetting<Category[]>("categories")
-  return stored?.length ? stored : DEFAULT_CATEGORIES
+  if (!stored?.length) return DEFAULT_CATEGORIES
+  return stored.map((c) => (LEGACY_DESCRIPTIONS[c.description] ? { ...c, description: LEGACY_DESCRIPTIONS[c.description] } : c))
 }
 
 /** 保存时兜底分类始终存在且排在最后，作为未知 id 与删除分类后的归宿。 */

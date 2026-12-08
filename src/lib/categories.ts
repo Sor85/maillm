@@ -19,9 +19,9 @@ export const COLOR_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 0] as const
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "personal", label: "个人", color: 1, description: "亲友、个人往来" },
-  { id: "work", label: "工作", color: 7, description: "同事、客户、项目协作" },
+  { id: "work", label: "工作", color: 7, description: "同事、客户、合作方直接写来的工作邮件" },
   { id: "finance", label: "财务", color: 4, description: "账单、银行、支付、订单、发票" },
-  { id: "notification", label: "通知", color: 3, description: "系统通知、验证码、安全提醒、物流" },
+  { id: "notification", label: "通知", color: 3, description: "平台与系统自动发送的通知：代码托管与协作工具动态、验证码、安全提醒、物流" },
   { id: "social", label: "社交", color: 5, description: "社交平台动态" },
   { id: "newsletter", label: "订阅", color: 6, description: "用户主动订阅的资讯、周刊、博客更新" },
   { id: "promotion", label: "推广", color: 2, description: "广告、营销、优惠" },
