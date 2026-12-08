@@ -5,7 +5,7 @@ import useSWR, { type SWRConfiguration } from "swr"
 import useSWRInfinite from "swr/infinite"
 import type { Digest } from "@/lib/ai/digest"
 import { DEFAULT_CATEGORIES, findCategory, slotColor, type Category } from "@/lib/categories"
-import type { Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
+import type { Automation, Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
 import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
 import { fetcher } from "@/lib/fetcher"
 import type { RemoteImageMode, TrustReason } from "@/lib/mail/trust"
@@ -134,6 +134,50 @@ export function useCategories() {
     [list]
   )
   return { ...swr, list, ...helpers }
+}
+
+export interface ChannelView {
+  id: number
+  name: string
+  type: string
+  enabled: boolean
+  interactive: boolean
+  lastError: string | null
+  lastUsedAt: string | null
+  createdAt: string
+  config: Record<string, string>
+  secrets: Record<string, boolean>
+}
+
+export function useChannels() {
+  return useSWR<ChannelView[]>("/api/channels", fetcher, { refreshInterval: 30_000 })
+}
+
+export type AutomationView = Serialized<Automation>
+
+export function useAutomations() {
+  return useSWR<AutomationView[]>("/api/automations", fetcher, { refreshInterval: 30_000 })
+}
+
+export interface AutomationRunView {
+  id: number
+  kind: "rule" | "test"
+  status: "success" | "failed"
+  detail: string | null
+  createdAt: string
+  messageId: number | null
+  rule: string | null
+  channel: string | null
+  channelType: string | null
+  subject: string | null
+}
+
+export function useAutomationRuns() {
+  return useSWR<AutomationRunView[]>("/api/automations/runs", fetcher, { refreshInterval: 15_000 })
+}
+
+export function useAutomationSettings() {
+  return useSWR<{ publicURL: string }>("/api/settings/automation", fetcher)
 }
 
 export type { AccountSummary, DashboardStats, Digest, MessageListItem, Subscription }

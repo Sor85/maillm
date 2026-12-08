@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session"
 
-// 未登录也可访问：登录页与鉴权接口
-const PUBLIC = ["/login", "/api/auth"]
+// 未登录也可访问：登录页与鉴权接口；OneBot 上报入口由通道密钥自行鉴权
+const PUBLIC = ["/login", "/api/auth", "/api/onebot"]
 
 /**
  * 全站访问鉴权：未登录访问页面跳转登录页，访问接口返回 401。

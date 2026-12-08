@@ -6,6 +6,7 @@ import { toast } from "sonner"
 import { mutate as globalMutate } from "swr"
 import {
   IconAlertTriangle,
+  IconBolt,
   IconCategory,
   IconDots,
   IconInfoCircle,
@@ -47,6 +48,7 @@ import { AccountDialog } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
 import { AboutSettings } from "./about-settings"
+import { AutomationSettings } from "./automation-settings"
 import { CategorySettings } from "./category-settings"
 import { SecuritySettings } from "./security-settings"
 
@@ -68,7 +70,7 @@ function AccountCard({
   const color = `var(--series-${(a.color % 8) + 1})`
   const busy = syncing || a.syncing
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative overflow-hidden">
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative flex flex-col overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
       <div className="flex items-start gap-3 p-4 pt-5">
         <AccountAvatar name={a.name} email={a.email} provider={a.provider} src={a.avatar} size={40} />
@@ -116,7 +118,7 @@ function AccountCard({
         </div>
       </div>
 
-      <div className={cn("flex items-center gap-2 border-t px-4 py-2.5 text-[11.5px]", a.lastError ? "bg-destructive/5" : "bg-muted/30")}>
+      <div className={cn("mt-auto flex items-center gap-2 border-t px-4 py-2.5 text-[11.5px]", a.lastError ? "bg-destructive/5" : "bg-muted/30")}>
         {a.lastError ? (
           <>
             <IconAlertTriangle className="size-3.5 shrink-0 text-destructive" />
@@ -205,6 +207,7 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
     { id: "accounts" as const, label: "邮箱账户", icon: IconMail, badge: accounts?.length },
     { id: "ai" as const, label: "AI 服务", icon: IconSparkles, dot: ai && !ai.configured },
     { id: "categories" as const, label: "分类", icon: IconCategory },
+    { id: "automation" as const, label: "自动化", icon: IconBolt },
     { id: "reading" as const, label: "阅读与隐私", icon: IconShieldLock },
     { id: "security" as const, label: "安全", icon: IconLock },
     { id: "about" as const, label: "关于", icon: IconInfoCircle },
@@ -218,7 +221,7 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
         </div>
         <div className="min-w-0 flex-1">
           <DialogTitle className="truncate text-[17px] leading-6 font-semibold tracking-tight">设置</DialogTitle>
-          <DialogDescription className="truncate text-[12.5px] leading-5 text-muted-foreground">管理邮箱连接、AI 模型、分类、隐私与访问密码</DialogDescription>
+          <DialogDescription className="truncate text-[12.5px] leading-5 text-muted-foreground">管理邮箱连接、AI 模型、分类、自动化、隐私与访问密码</DialogDescription>
         </div>
         <div ref={setActionsSlot} className="flex shrink-0 items-center gap-2" />
         <Button variant="ghost" size="icon-sm" aria-label="关闭设置" onClick={closeSettings}>
@@ -294,6 +297,8 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
               <AISettingsForm actionsSlot={actionsSlot} />
             ) : tab === "categories" ? (
               <CategorySettings />
+            ) : tab === "automation" ? (
+              <AutomationSettings />
             ) : tab === "reading" ? (
               <ReadingSettings />
             ) : tab === "security" ? (
