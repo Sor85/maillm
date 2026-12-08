@@ -294,6 +294,15 @@ function AvatarField({ account }: { account: Serialized<AccountSummary> }) {
   )
 }
 
+/** 折叠区展开时只做淡入，高度变化统一交给外层 AutoHeight，避免两层高度动画互相追赶。 */
+function Reveal({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+      {children}
+    </motion.div>
+  )
+}
+
 function NumField({ id, value, onChange }: { id: string; value: number; onChange: (n: number) => void }) {
   return <Input id={id} inputMode="numeric" value={value} onChange={(e) => onChange(Number(e.target.value.replace(/\D/g, "")) || 0)} className="w-20" />
 }
@@ -448,6 +457,7 @@ export function AccountDialog({
               </motion.div>
             ) : (
               <motion.form
+                id="account-form"
                 key="form"
                 initial={{ opacity: 0, x: 12 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -501,45 +511,43 @@ export function AccountDialog({
                     服务器设置
                   </button>
 
-                  <AnimatePresence initial={false}>
-                    {advanced && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        <div className="space-y-2.5 rounded-xl bg-muted/40 p-3">
-                          {(
-                            [
-                              ["imap", "IMAP"],
-                              ["smtp", "SMTP"],
-                            ] as const
-                          ).map(([k, label]) => (
-                            <div key={k} className="flex items-end gap-2">
-                              <div className="min-w-0 flex-1 space-y-1">
-                                <Label htmlFor={`acc-${k}-host`} className="text-[12px]">
-                                  {label} 服务器
-                                </Label>
-                                <Input id={`acc-${k}-host`} value={form[`${k}Host`]} onChange={(e) => set(`${k}Host`, e.target.value)} placeholder={`${k}.example.com`} />
-                              </div>
-                              <div className="space-y-1">
-                                <Label htmlFor={`acc-${k}-port`} className="text-[12px]">
-                                  端口
-                                </Label>
-                                <NumField id={`acc-${k}-port`} value={form[`${k}Port`]} onChange={(n) => set(`${k}Port`, n)} />
-                              </div>
-                              <label className="flex h-8 items-center gap-1.5 text-[12px] text-muted-foreground">
-                                <Switch size="sm" checked={form[`${k}Secure`]} onCheckedChange={(v) => set(`${k}Secure`, v)} />
-                                SSL
-                              </label>
+                  {advanced && (
+                    <Reveal>
+                      <div className="space-y-2.5 rounded-xl bg-muted/40 p-3">
+                        {(
+                          [
+                            ["imap", "IMAP"],
+                            ["smtp", "SMTP"],
+                          ] as const
+                        ).map(([k, label]) => (
+                          <div key={k} className="flex items-end gap-2">
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <Label htmlFor={`acc-${k}-host`} className="text-[12px]">
+                                {label} 服务器
+                              </Label>
+                              <Input id={`acc-${k}-host`} value={form[`${k}Host`]} onChange={(e) => set(`${k}Host`, e.target.value)} placeholder={`${k}.example.com`} />
                             </div>
-                          ))}
-                          <div className="space-y-1">
-                            <Label htmlFor="acc-user" className="text-[12px]">
-                              登录用户名
-                            </Label>
-                            <Input id="acc-user" value={form.username} onChange={(e) => set("username", e.target.value)} placeholder="默认与邮箱地址相同" />
+                            <div className="space-y-1">
+                              <Label htmlFor={`acc-${k}-port`} className="text-[12px]">
+                                端口
+                              </Label>
+                              <NumField id={`acc-${k}-port`} value={form[`${k}Port`]} onChange={(n) => set(`${k}Port`, n)} />
+                            </div>
+                            <label className="flex h-8 items-center gap-1.5 text-[12px] text-muted-foreground">
+                              <Switch size="sm" checked={form[`${k}Secure`]} onCheckedChange={(v) => set(`${k}Secure`, v)} />
+                              SSL
+                            </label>
                           </div>
+                        ))}
+                        <div className="space-y-1">
+                          <Label htmlFor="acc-user" className="text-[12px]">
+                            登录用户名
+                          </Label>
+                          <Input id="acc-user" value={form.username} onChange={(e) => set("username", e.target.value)} placeholder="默认与邮箱地址相同" />
                         </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                      </div>
+                    </Reveal>
+                  )}
 
                   <button type="button" onClick={() => setShowSync((v) => !v)} className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
                     <IconChevronDown className={cn("size-3.5 transition-transform", showSync && "rotate-180")} />
@@ -551,31 +559,32 @@ export function AccountDialog({
                     )}
                   </button>
 
-                  <AnimatePresence initial={false}>
-                    {showSync && sync && (
-                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                        <AccountSyncFields value={sync} onChange={setSyncDraft} editing={editing} />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  {showSync && sync && (
+                    <Reveal>
+                      <AccountSyncFields value={sync} onChange={setSyncDraft} editing={editing} />
+                    </Reveal>
+                  )}
 
                   {(phase !== "idle" || check) && <ConnectionDiagram phase={phase} check={check} form={form} providerHint={preset.hint} />}
                 </div>
 
-                <div className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
-                  <span className="mr-auto text-[11.5px] text-muted-foreground">密码经 AES-256-GCM 加密后存储在本地</span>
-                  <Button type="button" variant="outline" size="sm" onClick={test} disabled={!canTest || phase === "testing"}>
-                    测试连接
-                  </Button>
-                  <Button type="submit" size="sm" disabled={saving || syncInvalid || !form.email || (!editing && !form.password)}>
-                    {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
-                    {editing ? "保存" : "连接并添加"}
-                  </Button>
-                </div>
               </motion.form>
             )}
           </AnimatePresence>
         </AutoHeight>
+        {/* 底栏放在 AutoHeight 外，贴着动画容器的底边移动，与弹窗边框同步 */}
+        {step === "form" && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }} className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
+            <span className="mr-auto text-[11.5px] text-muted-foreground">密码经 AES-256-GCM 加密后存储在本地</span>
+            <Button type="button" variant="outline" size="sm" onClick={test} disabled={!canTest || phase === "testing"}>
+              测试连接
+            </Button>
+            <Button type="submit" form="account-form" size="sm" disabled={saving || syncInvalid || !form.email || (!editing && !form.password)}>
+              {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
+              {editing ? "保存" : "连接并添加"}
+            </Button>
+          </motion.div>
+        )}
       </DialogContent>
     </Dialog>
   )
