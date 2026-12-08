@@ -220,7 +220,7 @@ export async function syncAccount(accountId: number) {
 
       let maxUid = lastUid
       if (range) {
-        const rows: ReturnType<typeof toRow>[] = []
+        const rows: (ReturnType<typeof toRow> & { automationStatus: "pending" | null })[] = []
         for await (const msg of client.fetch(
           range,
           { uid: true, flags: true, internalDate: true, source: true },
@@ -231,7 +231,8 @@ export async function syncAccount(accountId: number) {
           maxUid = Math.max(maxUid, msg.uid)
           const parsed = await simpleParser(msg.source, { skipImageLinks: true })
           const internal = msg.internalDate ? new Date(msg.internalDate) : undefined
-          rows.push(toRow(accountId, msg.uid, msg.flags, parsed, internal))
+          // 只有增量同步到的新邮件进入自动化规则，首次同步的历史邮件不触发
+          rows.push({ ...toRow(accountId, msg.uid, msg.flags, parsed, internal), automationStatus: lastUid > 0 ? ("pending" as const) : null })
           if (rows.length >= BATCH_LIMIT) break
         }
         for (let i = 0; i < rows.length; i += 50) {
@@ -258,8 +259,9 @@ export async function syncAccount(accountId: number) {
     syncing.delete(accountId)
   }
   if (added > 0) {
-    const { enqueueAnalysis } = await import("@/lib/ai/queue")
+    const [{ enqueueAnalysis }, { enqueueAutomation }] = await Promise.all([import("@/lib/ai/queue"), import("@/lib/automation/engine")])
     enqueueAnalysis()
+    enqueueAutomation()
   }
   return { added, skipped: false }
 }

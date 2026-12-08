@@ -3,6 +3,7 @@ import "server-only"
 import { desc, eq, inArray } from "drizzle-orm"
 import { db, messages, ready } from "@/lib/db"
 import { errorText } from "@/lib/mail/client"
+import { enqueueAutomation } from "@/lib/automation/engine"
 import { getAISettings } from "@/lib/settings"
 import { AINotConfiguredError } from "./model"
 import { analyzeMessage } from "./analyze"
@@ -62,6 +63,8 @@ async function drain() {
       } catch (e) {
         if (e instanceof AINotConfiguredError) stop = true
       }
+      // 分析完成（含失败）后的新邮件可以进入自动化规则
+      enqueueAutomation()
       state.processed++
     }
   }

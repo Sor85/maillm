@@ -98,12 +98,18 @@ export const messages = sqliteTable(
     importance: integer("importance"),
     isAd: integer("is_ad", { mode: "boolean" }),
     analyzedAt: integer("analyzed_at", { mode: "timestamp_ms" }),
+    /**
+     * 自动化规则处理状态：增量同步新到的邮件为 pending，处理后为 done。
+     * 首次同步与 UIDVALIDITY 变化后的全量拉取不写 pending（null），历史邮件不触发规则。
+     */
+    automationStatus: text("automation_status", { enum: ["pending", "done"] }),
   },
   (t) => [
     uniqueIndex("messages_account_uid").on(t.accountId, t.mailbox, t.uid),
     index("messages_date").on(t.date),
     index("messages_from").on(t.fromAddress),
     index("messages_ai_status").on(t.aiStatus),
+    index("messages_automation_status").on(t.automationStatus),
   ]
 )
 
@@ -156,6 +162,79 @@ export const settings = sqliteTable("settings", {
     .default(sql`(unixepoch() * 1000)`),
 })
 
+/** 外部平台通道：推送目标、AI 平台或双向 bot，类型与配置字段见 src/lib/automation/channels.ts */
+export const channels = sqliteTable("channels", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  type: text("type").notNull(),
+  // AES-256-GCM 加密的配置 JSON，含 token、签名密钥等
+  config: text("config").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  /** 是否接收该平台发来的消息，作为 bot 交互；仅部分类型支持 */
+  interactive: integer("interactive", { mode: "boolean" }).notNull().default(false),
+  lastError: text("last_error"),
+  lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
+})
+
+/** 规则条件，列表内为「任一」、不同字段之间为「同时满足」，空值表示不限，见 src/lib/automation/rules.ts */
+export interface AutomationConditions {
+  accountIds: number[]
+  senders: string[]
+  keywords: string[]
+  keywordScope: "subject" | "all"
+  excludeKeywords: string[]
+  categories: string[]
+  minImportance: number | null
+  isAd: boolean | null
+  senderTypes: SenderType[]
+  requireAuth: boolean
+}
+
+export const automations = sqliteTable("automations", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+  conditions: text("conditions", { mode: "json" }).$type<AutomationConditions>().notNull(),
+  /** 交给 AI 判断的条件描述；空字符串表示不使用 AI 判断 */
+  aiCondition: text("ai_condition").notNull().default(""),
+  channelIds: text("channel_ids", { mode: "json" }).$type<number[]>().notNull(),
+  /** 自定义消息模板，空字符串使用通道默认格式 */
+  template: text("template").notNull().default(""),
+  hits: integer("hits").notNull().default(0),
+  lastHitAt: integer("last_hit_at", { mode: "timestamp_ms" }),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
+})
+
+export const automationRuns = sqliteTable(
+  "automation_runs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    automationId: integer("automation_id").references(() => automations.id, { onDelete: "cascade" }),
+    channelId: integer("channel_id").references(() => channels.id, { onDelete: "set null" }),
+    messageId: integer("message_id").references(() => messages.id, { onDelete: "cascade" }),
+    /** test 为通道测试，不关联规则与邮件 */
+    kind: text("kind", { enum: ["rule", "test"] }).notNull().default("rule"),
+    status: text("status", { enum: ["success", "failed"] }).notNull(),
+    detail: text("detail"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (t) => [
+    // 同一规则对同一邮件、同一通道只投递一次
+    uniqueIndex("automation_runs_once").on(t.automationId, t.messageId, t.channelId),
+    index("automation_runs_created").on(t.createdAt),
+  ]
+)
+
 export type Account = typeof accounts.$inferSelect
 export type Message = typeof messages.$inferSelect
 export type UnsubscribeJob = typeof unsubscribeJobs.$inferSelect
+export type Channel = typeof channels.$inferSelect
+export type Automation = typeof automations.$inferSelect
+export type AutomationRun = typeof automationRuns.$inferSelect

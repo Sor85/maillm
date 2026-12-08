@@ -1,6 +1,6 @@
 import "server-only"
 
-import { streamText } from "ai"
+import { generateText, streamText } from "ai"
 import type { Account, Message } from "@/lib/db/schema"
 import { bodyForAI } from "./analyze"
 import { getModel } from "./model"
@@ -14,17 +14,19 @@ export const REPLY_TONES = {
 
 export type ReplyTone = keyof typeof REPLY_TONES
 
-export async function streamReply(opts: {
+interface ReplyOptions {
   message: Message
-  account: Account
+  account: Pick<Account, "name" | "email">
   tone: ReplyTone
   intent?: string
   draft?: string
   abortSignal?: AbortSignal
-}) {
+}
+
+async function replyRequest(opts: ReplyOptions) {
   const { model, settings } = await getModel()
   const { message: m, account } = opts
-  return streamText({
+  return {
     model,
     abortSignal: opts.abortSignal,
     instructions: [
@@ -42,5 +44,15 @@ export async function streamReply(opts: {
       opts.intent ? `\n【回复要点】\n${opts.intent}` : "",
       opts.draft ? `\n【在此草稿基础上润色】\n${opts.draft}` : "",
     ].join("\n"),
-  })
+  }
+}
+
+export async function streamReply(opts: ReplyOptions) {
+  return streamText(await replyRequest(opts))
+}
+
+/** 一次性生成完整回复，供外部平台 bot 起草回复使用。 */
+export async function generateReply(opts: ReplyOptions) {
+  const { text } = await generateText(await replyRequest(opts))
+  return text.trim()
 }
