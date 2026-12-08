@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import {
@@ -16,7 +17,7 @@ import {
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { ago } from "@/lib/format"
-import { useCategories, useSubscriptions, type Subscription } from "@/hooks/use-data"
+import { useAccounts, useCategories, useSubscriptions, type AccountSummary, type Serialized, type Subscription } from "@/hooks/use-data"
 import { CategoryBadge, Ring, Sparkline } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { PageHeader } from "@/components/shell/page-header"
@@ -35,6 +36,9 @@ type Sort = "volume" | "recent" | "ads"
 const isActive = (s: Subscription) => s.job?.status === "queued" || s.job?.status === "running"
 const isDone = (s: Subscription) => s.job?.status === "success"
 const canStart = (s: Subscription) => !!s.latestId && s.methods.length > 0 && !isActive(s) && !isDone(s)
+/** 同一发件方在不同账户下各为一条订阅 */
+const keyOf = (s: Subscription) => `${s.accountId}:${s.address}`
+const accountColor = (a: Serialized<AccountSummary>) => `var(--series-${(a.color % 8) + 1})`
 
 /* ---------------- 顶部概览 ---------------- */
 
@@ -146,6 +150,7 @@ function Overview({ subs }: { subs?: Subscription[] }) {
 
 function SubscriptionCard({
   s,
+  account,
   selecting,
   selected,
   onSelect,
@@ -154,6 +159,8 @@ function SubscriptionCard({
   starting,
 }: {
   s: Subscription
+  /** 查看所有邮箱时标出订阅所属的收件账户 */
+  account?: Serialized<AccountSummary>
   selecting: boolean
   selected: boolean
   onSelect: (v: boolean) => void
@@ -185,12 +192,18 @@ function SubscriptionCard({
         <div className="min-w-0 flex-1">
           <div className={cn("truncate text-[13.5px] font-semibold", done && "line-through decoration-foreground/30")}>{s.name}</div>
           <div className="truncate text-[11.5px] text-muted-foreground">{s.address}</div>
+          {account && (
+            <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground" title={account.email}>
+              <span className="size-1.5 shrink-0 rounded-full" style={{ background: accountColor(account) }} />
+              <span className="truncate">收件 {account.name || account.email}</span>
+            </div>
+          )}
         </div>
         {selecting && canStart(s) ? (
           <Checkbox checked={selected} onCheckedChange={(v) => onSelect(!!v)} aria-label="选择" className="mt-1" />
         ) : (
           <Link
-            href={`/inbox?sender=${encodeURIComponent(s.address)}`}
+            href={`/inbox?account=${s.accountId}&sender=${encodeURIComponent(s.address)}`}
             className="rounded-md p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground"
             aria-label="查看邮件"
           >
@@ -256,10 +269,70 @@ function SubscriptionCard({
   )
 }
 
+/* ---------------- 账户切换 ---------------- */
+
+function AccountTabs({
+  accounts,
+  subs,
+  value,
+  onChange,
+}: {
+  accounts: Serialized<AccountSummary>[]
+  subs?: Subscription[]
+  value: number | null
+  onChange: (id: number | null) => void
+}) {
+  const todo = (id: number | null) => subs?.filter((s) => (id === null || s.accountId === id) && !isDone(s)).length ?? 0
+  const items = [{ id: null, label: "所有邮箱", title: undefined, color: null }, ...accounts.map((a) => ({ id: a.id, label: a.name || a.email, title: a.email, color: accountColor(a) }))]
+  return (
+    // 首行位于滚动区顶端，留出上边距避免选中项的阴影被裁切
+    <div className="mx-6 mb-3 flex flex-wrap items-center gap-1.5 pt-1">
+      {items.map((it) => {
+        const active = value === it.id
+        return (
+          <button
+            key={it.id ?? "all"}
+            type="button"
+            title={it.title}
+            onClick={() => onChange(it.id)}
+            className={cn(
+              "relative flex h-8 max-w-[220px] items-center gap-2 rounded-lg px-3 text-[12.5px] font-medium text-muted-foreground transition-colors hover:text-foreground",
+              active && "text-foreground"
+            )}
+          >
+            {active && <ActivePill layoutId="subs-account" dep={value} className="absolute inset-0 rounded-lg bg-card shadow-sm ring-1 ring-border ring-inset" />}
+            {it.color ? (
+              <span className="relative size-2.5 shrink-0 rounded-full" style={{ background: it.color }} />
+            ) : (
+              <span className="relative grid shrink-0 grid-cols-2 gap-[2px]">
+                {[1, 2, 3, 4].map((i) => (
+                  <span key={i} className="size-[5px] rounded-full" style={{ background: `var(--series-${i})` }} />
+                ))}
+              </span>
+            )}
+            <span className="relative min-w-0 truncate">{it.label}</span>
+            <span className="relative text-[11px] font-normal text-muted-foreground tabular-nums">{todo(it.id)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /* ---------------- 页面 ---------------- */
 
 export function SubscriptionsView() {
-  const { data: subs, mutate } = useSubscriptions()
+  const router = useRouter()
+  const pathname = usePathname()
+  const sp = useSearchParams()
+  const { data: accounts } = useAccounts()
+  const { data: all, mutate } = useSubscriptions()
+  // 当前账户记在地址参数 account 中，侧栏账户头像在本页点击时切换到对应账户
+  const rawAccount = Number(sp.get("account")) || null
+  const accountId = rawAccount && accounts && !accounts.some((a) => a.id === rawAccount) ? null : rawAccount
+  const subs = React.useMemo(() => (accountId ? all?.filter((s) => s.accountId === accountId) : all), [all, accountId])
+  const accountById = React.useMemo(() => new Map(accounts?.map((a) => [a.id, a])), [accounts])
+  const multi = (accounts?.length ?? 0) > 1
   const [view, setView] = React.useState<View>("todo")
   const [sort, setSort] = React.useState<Sort>("volume")
   const [q, setQ] = React.useState("")
@@ -286,13 +359,22 @@ export function SubscriptionsView() {
 
   const counts = { todo: subs?.filter((s) => !isDone(s)).length ?? 0, done: subs?.filter(isDone).length ?? 0, all: subs?.length ?? 0 }
 
+  function setAccount(id: number | null) {
+    const p = new URLSearchParams(sp.toString())
+    if (id) p.set("account", String(id))
+    else p.delete("account")
+    const qs = p.toString()
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
+    setSelected(new Set())
+  }
+
   function targetOf(s: Subscription, jobId: number | null): UnsubscribeTarget {
     return { jobId, messageId: s.latestId, name: s.name, address: s.address, domain: s.domain, methods: s.methods }
   }
 
   async function start(s: Subscription, open = true) {
     if (!s.latestId) return
-    setStarting((p) => new Set(p).add(s.address))
+    setStarting((p) => new Set(p).add(keyOf(s)))
     try {
       const id = await startUnsubscribe(s.latestId)
       if (open) setSheet(targetOf(s, id))
@@ -302,14 +384,14 @@ export function SubscriptionsView() {
     } finally {
       setStarting((p) => {
         const n = new Set(p)
-        n.delete(s.address)
+        n.delete(keyOf(s))
         return n
       })
     }
   }
 
   async function startSelected() {
-    const targets = (subs ?? []).filter((s) => selected.has(s.address) && canStart(s))
+    const targets = (subs ?? []).filter((s) => selected.has(keyOf(s)) && canStart(s))
     setSelecting(false)
     setSelected(new Set())
     toast.message(`已提交 ${targets.length} 个退订任务`, { description: "标准请求与退订邮件立即执行，需要浏览器的任务会排队处理" })
@@ -322,12 +404,12 @@ export function SubscriptionsView() {
     <div className="relative flex min-h-0 flex-1 flex-col">
       <PageHeader
         title="订阅管理"
-        description="按发件方聚合的订阅与营销邮件，逐级尝试标准一键退订、退订邮件与 AI 后台浏览器"
+        description="按收件账户与发件方聚合的订阅与营销邮件，逐级尝试标准一键退订、退订邮件与 AI 后台浏览器"
         icon={<IconNews className="size-[18px]" stroke={1.75} />}
         actions={
           selecting ? (
             <>
-              <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(selectable.map((s) => s.address)))}>
+              <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(selectable.map(keyOf)))}>
                 <IconSelectAll />
                 全选 {selectable.length}
               </Button>
@@ -345,6 +427,7 @@ export function SubscriptionsView() {
       />
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto max-w-[1240px] pb-24">
+          {multi && <AccountTabs accounts={accounts!} subs={all} value={accountId} onChange={setAccount} />}
           <Overview subs={subs} />
 
           <div className="sticky top-0 z-10 mt-4 flex flex-wrap items-center gap-2 bg-background/85 px-6 py-3 backdrop-blur">
@@ -417,19 +500,20 @@ export function SubscriptionsView() {
                 <AnimatePresence mode="popLayout" initial={false}>
                   {list.map((s) => (
                     <SubscriptionCard
-                      key={s.address}
+                      key={keyOf(s)}
                       s={s}
+                      account={multi && !accountId ? accountById.get(s.accountId) : undefined}
                       selecting={selecting}
-                      selected={selected.has(s.address)}
+                      selected={selected.has(keyOf(s))}
                       onSelect={(v) =>
                         setSelected((p) => {
                           const n = new Set(p)
-                          if (v) n.add(s.address)
-                          else n.delete(s.address)
+                          if (v) n.add(keyOf(s))
+                          else n.delete(keyOf(s))
                           return n
                         })
                       }
-                      starting={starting.has(s.address)}
+                      starting={starting.has(keyOf(s))}
                       onStart={() => start(s)}
                       onOpen={() => s.job && setSheet(targetOf(s, s.job.id))}
                     />
@@ -459,7 +543,7 @@ export function SubscriptionsView() {
           >
             <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-foreground py-2 pr-2 pl-4 text-background shadow-2xl">
               <span className="text-[13px]">
-                已选 <span className="font-semibold tabular-nums">{selected.size}</span> 个发件方
+                已选 <span className="font-semibold tabular-nums">{selected.size}</span> 个订阅
               </span>
               <Button size="sm" variant="secondary" onClick={startSelected}>
                 <IconMailOff />

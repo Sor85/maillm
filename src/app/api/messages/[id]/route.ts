@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { z } from "zod"
 import { accounts, db, messages, ready, unsubscribeJobs } from "@/lib/db"
 import { handle, idOf, json } from "@/lib/api"
@@ -17,7 +17,8 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/messages
     columns: { id: true, name: true, email: true, color: true },
   })
   const job = await db.query.unsubscribeJobs.findFirst({
-    where: eq(unsubscribeJobs.senderAddress, m.fromAddress),
+    // 退订针对收件地址生效，只看本账户下对该发件人的退订记录
+    where: and(eq(unsubscribeJobs.accountId, m.accountId), eq(unsubscribeJobs.senderAddress, m.fromAddress)),
     orderBy: desc(unsubscribeJobs.createdAt),
   })
   const senderCount = await db.$count(messages, eq(messages.fromAddress, m.fromAddress))

@@ -133,7 +133,8 @@ export function AppRail() {
           <Tooltip key={a.id}>
             <TooltipTrigger asChild>
               <Link
-                href={`/inbox?account=${a.id}`}
+                // 订阅管理页按账户切换订阅，其余页面进入该账户的收件箱
+                href={pathname.startsWith("/subscriptions") ? `/subscriptions?account=${a.id}` : `/inbox?account=${a.id}`}
                 className="relative block rounded-full transition-transform hover:scale-105"
                 aria-label={a.email}
               >

@@ -203,10 +203,14 @@ export async function dashboardStats() {
 
 export type DashboardStats = Awaited<ReturnType<typeof dashboardStats>>
 
+/**
+ * 订阅按「收件账户 × 发件方」聚合：退订针对收件地址生效，同一发件方在不同账户下各自统计、各自记录退订状态。
+ */
 export async function subscriptions() {
   await ready()
   const rows = await db
     .select({
+      accountId: messages.accountId,
       address: messages.fromAddress,
       name: sql<string>`coalesce(max(${messages.sourceName}), max(${messages.fromName}), ${messages.fromAddress})`,
       domain: sql<string | null>`max(${messages.sourceDomain})`,
@@ -217,23 +221,23 @@ export async function subscriptions() {
       lastDate: sql<number>`max(${messages.date})`,
       firstDate: sql<number>`min(${messages.date})`,
       // 关联子查询必须显式写外层表名：drizzle 单表查询输出不带表名的列，会被内层 m2 遮蔽
-      latestId: sql<number>`(select m2.id from ${messages} m2 where m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
-      unsubscribe: sql<string | null>`(select m2.unsubscribe from ${messages} m2 where m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
+      latestId: sql<number>`(select m2.id from ${messages} m2 where m2.account_id = "messages"."account_id" and m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
+      unsubscribe: sql<string | null>`(select m2.unsubscribe from ${messages} m2 where m2.account_id = "messages"."account_id" and m2.from_address = "messages"."from_address" and m2.unsubscribe is not null order by m2.date desc limit 1)`,
     })
     .from(messages)
     .where(or(isNotNull(messages.unsubscribe), eq(messages.isAd, true)))
-    .groupBy(messages.fromAddress)
+    .groupBy(messages.accountId, messages.fromAddress)
     .orderBy(desc(count()))
 
-  const addresses = rows.map((r) => r.address)
+  const addresses = [...new Set(rows.map((r) => r.address))]
   const since = new Date(Date.now() - 8 * 7 * DAY)
   const weekExpr = sql<number>`cast((${Date.now()} - ${messages.date}) / ${7 * DAY} as integer)`
   const weekly = addresses.length
     ? await db
-        .select({ address: messages.fromAddress, week: weekExpr, n: count() })
+        .select({ accountId: messages.accountId, address: messages.fromAddress, week: weekExpr, n: count() })
         .from(messages)
         .where(and(inArray(messages.fromAddress, addresses), gte(messages.date, since)))
-        .groupBy(messages.fromAddress, weekExpr)
+        .groupBy(messages.accountId, messages.fromAddress, weekExpr)
     : []
   const jobs = addresses.length
     ? await db
@@ -245,11 +249,12 @@ export async function subscriptions() {
 
   return rows.map((r) => {
     const weeks = Array.from({ length: 8 }, () => 0)
-    for (const w of weekly) if (w.address === r.address && w.week >= 0 && w.week < 8) weeks[7 - w.week] = w.n
-    const job = jobs.find((j) => j.senderAddress === r.address) ?? null
+    for (const w of weekly) if (w.accountId === r.accountId && w.address === r.address && w.week >= 0 && w.week < 8) weeks[7 - w.week] = w.n
+    const job = jobs.find((j) => j.accountId === r.accountId && j.senderAddress === r.address) ?? null
     const info = r.unsubscribe ? (JSON.parse(r.unsubscribe) as UnsubscribeInfo) : null
     const lastDate = Number(r.lastDate)
     return {
+      accountId: r.accountId,
       address: r.address,
       name: r.name,
       domain: r.domain,

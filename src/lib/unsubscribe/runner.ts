@@ -140,13 +140,17 @@ async function run(jobId: number) {
   }
 }
 
-/** 创建退订任务并在后台执行；同一发件人已有进行中的任务时直接返回该任务。 */
+/** 创建退订任务并在后台执行；同一账户下同一发件人已有进行中的任务时直接返回该任务。 */
 export async function startUnsubscribe(messageId: number) {
   await ready()
   const message = await db.query.messages.findFirst({ where: eq(messages.id, messageId) })
   if (!message) throw new Error("邮件不存在")
   const existing = await db.query.unsubscribeJobs.findFirst({
-    where: and(eq(unsubscribeJobs.senderAddress, message.fromAddress), inArray(unsubscribeJobs.status, ACTIVE)),
+    where: and(
+      eq(unsubscribeJobs.accountId, message.accountId),
+      eq(unsubscribeJobs.senderAddress, message.fromAddress),
+      inArray(unsubscribeJobs.status, ACTIVE)
+    ),
   })
   if (existing) return existing
   const [job] = await db
