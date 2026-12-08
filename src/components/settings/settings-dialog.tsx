@@ -48,6 +48,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { AccountDialog } from "./account-dialog"
 import { AISettingsForm } from "./ai-settings"
 import { ReadingSettings } from "./reading-settings"
+import { intervalText } from "./account-sync-fields"
 import { AppearanceSettings } from "./appearance-settings"
 import { AboutSettings } from "./about-settings"
 import { AutomationSettings } from "./automation-settings"
@@ -131,7 +132,9 @@ function AccountCard({
         ) : (
           <>
             <span className={cn("size-1.5 rounded-full", busy ? "animate-pulse bg-[var(--ai)]" : "bg-[var(--status-good)]")} />
-            <span className="flex-1 text-muted-foreground">{busy ? "同步中…" : a.lastSyncAt ? `${ago(a.lastSyncAt)}同步` : "等待首次同步"}</span>
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
+              {busy ? "同步中…" : a.lastSyncAt ? `${ago(a.lastSyncAt)}同步` : "等待首次同步"} · {intervalText(a.sync.intervalMinutes)}
+            </span>
           </>
         )}
         <span className="font-mono text-[10.5px] text-muted-foreground">{a.imapHost}</span>
@@ -293,7 +296,7 @@ function SettingsPanel({ tab, add }: { tab: SettingsTab; add: boolean }) {
                   </button>
                 </div>
                 <p className="mt-5 text-[12px] leading-5 text-muted-foreground">
-                  首次添加会同步收件箱最近的邮件，之后每 5 分钟自动增量同步（环境变量 MAILLM_SYNC_INTERVAL_MINUTES 可调整）。已读、标记状态会回写到邮件服务器。
+                  首次添加会同步收件箱最近的邮件，之后按各邮箱的同步设置自动增量同步，可在添加或编辑邮箱时调整间隔与数量。已读、标记状态会回写到邮件服务器。
                 </p>
               </div>
             ) : tab === "ai" ? (

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
+import useSWR from "swr"
 import { toast } from "sonner"
 import { mutate } from "swr"
 import {
@@ -23,7 +24,7 @@ import {
 import { cn } from "cn"
 import { CUSTOM_PRESET, MAIL_PRESETS, PROVIDER_LOGOS, presetById, presetFor, type MailPreset } from "@/lib/mail/presets"
 import { connectionHint, type ConnectionHint } from "@/lib/mail/hints"
-import { api } from "@/lib/fetcher"
+import { api, fetcher } from "@/lib/fetcher"
 import { AccountAvatar } from "@/components/mail/account-avatar"
 import type { AccountSummary, Serialized } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
@@ -32,6 +33,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { AccountSyncFields, intervalText, syncValid, type SyncValue } from "./account-sync-fields"
 
 type Form = {
   name: string
@@ -328,6 +330,11 @@ export function AccountDialog({
       : fromPreset(CUSTOM_PRESET)
   )
   const [advanced, setAdvanced] = React.useState(account?.provider === "custom")
+  const [showSync, setShowSync] = React.useState(false)
+  // 新邮箱的同步默认值来自服务端环境变量；用户改动前不提交，由服务端按默认值处理
+  const { data: syncDefaults } = useSWR<SyncValue>(editing ? null : "/api/accounts/sync-defaults", fetcher)
+  const [syncDraft, setSyncDraft] = React.useState<SyncValue | null>(null)
+  const sync = syncDraft ?? account?.sync ?? syncDefaults ?? null
   const [phase, setPhase] = React.useState<Phase>("idle")
   const [check, setCheck] = React.useState<Check | null>(null)
   const [saving, setSaving] = React.useState(false)
@@ -359,7 +366,12 @@ export function AccountDialog({
     setCheck(null)
   }
 
-  const payload = { ...form, username: form.username || undefined }
+  const payload = {
+    ...form,
+    username: form.username || undefined,
+    ...(syncDraft ? { syncInterval: syncDraft.intervalMinutes, syncLimit: syncDraft.limit } : {}),
+  }
+  const syncInvalid = !!syncDraft && !syncValid(syncDraft)
   const canTest = !!form.email && !!form.password && !!form.imapHost && !!form.smtpHost
 
   async function test() {
@@ -529,6 +541,24 @@ export function AccountDialog({
                     )}
                   </AnimatePresence>
 
+                  <button type="button" onClick={() => setShowSync((v) => !v)} className="flex items-center gap-1 text-[12px] text-muted-foreground hover:text-foreground">
+                    <IconChevronDown className={cn("size-3.5 transition-transform", showSync && "rotate-180")} />
+                    同步设置
+                    {sync && !showSync && (
+                      <span className="text-muted-foreground/70">
+                        · {intervalText(sync.intervalMinutes)} · 最近 {sync.limit} 封
+                      </span>
+                    )}
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {showSync && sync && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <AccountSyncFields value={sync} onChange={setSyncDraft} editing={editing} />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
                   {(phase !== "idle" || check) && <ConnectionDiagram phase={phase} check={check} form={form} providerHint={preset.hint} />}
                 </div>
 
@@ -537,7 +567,7 @@ export function AccountDialog({
                   <Button type="button" variant="outline" size="sm" onClick={test} disabled={!canTest || phase === "testing"}>
                     测试连接
                   </Button>
-                  <Button type="submit" size="sm" disabled={saving || !form.email || (!editing && !form.password)}>
+                  <Button type="submit" size="sm" disabled={saving || syncInvalid || !form.email || (!editing && !form.password)}>
                     {saving ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
                     {editing ? "保存" : "连接并添加"}
                   </Button>

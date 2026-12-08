@@ -76,8 +76,8 @@ docker run -d --name maillm -p 3000:3000 -v maillm-data:/app/data ghcr.io/sor85/
 | `MAILLM_DATA_DIR` | 加密密钥、品牌图标缓存、退订截图目录 | `data` |
 | `MAILLM_PASSWORD` | 访问密码，设置后优先于界面设置的密码，修改后已登录会话全部失效；不设置时首次访问需在页面设置密码 | — |
 | `MAILLM_SECRET` | 加密密钥种子；不设置时在数据目录自动生成 `.secret` | — |
-| `MAILLM_SYNC_INTERVAL_MINUTES` | 自动同步间隔，`0` 关闭 | `5` |
-| `MAILLM_FIRST_SYNC_LIMIT` | 首次同步拉取的最近邮件数 | `200` |
+| `MAILLM_SYNC_INTERVAL_MINUTES` | 自动同步间隔默认值（分钟），`0` 关闭；可在「设置 → 邮箱账户」中按邮箱单独设置 | `5` |
+| `MAILLM_FIRST_SYNC_LIMIT` | 每个邮箱同步的最近邮件数默认值；可在「设置 → 邮箱账户」中按邮箱单独设置 | `200` |
 | `MAILLM_AI_CONCURRENCY` | 同时分析的邮件数 | `3` |
 | `MAILLM_BROWSER_CONCURRENCY` | 同时运行的退订浏览器数 | `2` |
 | `AI_PROVIDER` / `AI_BASE_URL` / `AI_API_KEY` / `AI_MODEL` / `AI_AGENT_MODEL` | AI 默认配置，界面中保存的设置优先 | — |

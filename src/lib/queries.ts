@@ -5,6 +5,7 @@ import { accounts, db, messages, ready, unsubscribeJobs, type MailCategory, type
 import { isSyncing } from "@/lib/mail/client"
 import { AUTO_AVATAR_VERSION, customAvatarVersion } from "@/lib/avatars"
 import { queueState } from "@/lib/ai/queue"
+import { syncOf } from "@/lib/settings"
 import { unsubscribeMethods } from "@/lib/unsubscribe/parse"
 
 export interface ListFilter {
@@ -105,6 +106,8 @@ export async function listAccounts() {
       color: accounts.color,
       lastSyncAt: accounts.lastSyncAt,
       lastError: accounts.lastError,
+      syncInterval: accounts.syncInterval,
+      syncLimit: accounts.syncLimit,
       imapHost: accounts.imapHost,
       imapPort: accounts.imapPort,
       imapSecure: accounts.imapSecure,
@@ -124,7 +127,8 @@ export async function listAccounts() {
     rows.map(async (r) => {
       const version = await customAvatarVersion(r.id)
       // 版本号随自定义头像变化，浏览器可长期缓存头像
-      return { ...r, syncing: isSyncing(r.id), customAvatar: version !== null, avatar: `/api/accounts/${r.id}/avatar?v=${version ?? `auto${AUTO_AVATAR_VERSION}`}` }
+      const { syncInterval, syncLimit, ...rest } = r
+      return { ...rest, sync: syncOf({ syncInterval, syncLimit }), syncing: isSyncing(r.id), customAvatar: version !== null, avatar: `/api/accounts/${r.id}/avatar?v=${version ?? `auto${AUTO_AVATAR_VERSION}`}` }
     })
   )
 }

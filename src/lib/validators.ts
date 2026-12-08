@@ -12,4 +12,8 @@ export const accountInput = z.object({
   smtpHost: z.string().trim().min(1),
   smtpPort: z.coerce.number().int().positive(),
   smtpSecure: z.boolean(),
+  /** 自动同步间隔（分钟），0 关闭 */
+  syncInterval: z.number().int().min(0).max(1440).optional(),
+  /** 同步收件箱最近的邮件数 */
+  syncLimit: z.number().int().min(20).max(20000).optional(),
 })

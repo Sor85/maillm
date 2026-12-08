@@ -98,6 +98,18 @@ export async function updateMailSettings(patch: Partial<MailSettings>) {
   return next
 }
 
+// 每个邮箱可单独设置同步间隔与数量，未设置时使用环境变量给出的默认值
+export const DEFAULT_SYNC = {
+  /** 自动同步间隔（分钟），0 关闭自动同步 */
+  intervalMinutes: Number(process.env.MAILLM_SYNC_INTERVAL_MINUTES ?? 5),
+  /** 同步收件箱最近的邮件数：首次同步拉取这么多，调大后补拉更早的邮件 */
+  limit: Number(process.env.MAILLM_FIRST_SYNC_LIMIT ?? 200),
+}
+
+export function syncOf(a: { syncInterval: number | null; syncLimit: number | null }) {
+  return { intervalMinutes: a.syncInterval ?? DEFAULT_SYNC.intervalMinutes, limit: a.syncLimit ?? DEFAULT_SYNC.limit }
+}
+
 // 通过本应用发信的收件人地址，用于判定往来联系人；只保留最近的若干个
 const CONTACTS_LIMIT = 2000
 

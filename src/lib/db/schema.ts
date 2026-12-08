@@ -26,6 +26,10 @@ export const accounts = sqliteTable("accounts", {
   lastUid: integer("last_uid").notNull().default(0),
   lastSyncAt: integer("last_sync_at", { mode: "timestamp_ms" }),
   lastError: text("last_error"),
+  /** 自动同步间隔（分钟），0 关闭；null 使用环境变量默认值 */
+  syncInterval: integer("sync_interval"),
+  /** 同步收件箱最近的邮件数；null 使用环境变量默认值 */
+  syncLimit: integer("sync_limit"),
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
     .default(sql`(unixepoch() * 1000)`),

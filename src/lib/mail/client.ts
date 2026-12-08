@@ -3,14 +3,13 @@ import "server-only"
 import { ImapFlow } from "imapflow"
 import { simpleParser, type AddressObject, type ParsedMail } from "mailparser"
 import nodemailer from "nodemailer"
-import { and, eq, inArray, isNull, lte } from "drizzle-orm"
+import { and, eq, gte, inArray, isNull, lte } from "drizzle-orm"
 import { decrypt } from "@/lib/crypto"
 import { accounts, db, messages, ready, type Account } from "@/lib/db"
 import { addressesIn, senderAuthOf, type SenderAuth } from "@/lib/mail/trust"
-import { addContacts } from "@/lib/settings"
+import { addContacts, syncOf } from "@/lib/settings"
 import { buildUnsubscribeInfo } from "@/lib/unsubscribe/parse"
 
-const FIRST_SYNC_LIMIT = Number(process.env.MAILLM_FIRST_SYNC_LIMIT ?? 200)
 const BATCH_LIMIT = 500
 
 export interface ConnectionConfig {
@@ -176,14 +175,46 @@ function toRow(accountId: number, uid: number, flags: Set<string> | undefined, p
   }
 }
 
-const globalSync = globalThis as unknown as { __maillmSyncing?: Set<number> }
+const globalSync = globalThis as unknown as { __maillmSyncing?: Set<number>; __maillmBackfilled?: Map<number, number> }
 const syncing = (globalSync.__maillmSyncing ??= new Set())
+// 账户 id → 已补齐的同步数量；进程重启后重新检查一次
+const backfilled = (globalSync.__maillmBackfilled ??= new Map())
+
+/**
+ * 补拉更早的邮件，使本地覆盖服务器上最近 limit 封：首次同步只取最新一批，同步数量调大后也靠这里补齐。
+ * 每次同步最多补 BATCH_LIMIT 封，先补较新的；补到的历史邮件不进入自动化规则。
+ */
+async function backfillOlder(client: ImapFlow, accountId: number, limit: number, exists: number) {
+  if (exists === 0 || backfilled.get(accountId) === limit) return []
+  const uids = await client.search({ seq: `${Math.max(1, exists - limit + 1)}:*` }, { uid: true })
+  if (!uids || !uids.length) return []
+  const have = new Set(
+    (
+      await db
+        .select({ uid: messages.uid })
+        .from(messages)
+        .where(and(eq(messages.accountId, accountId), eq(messages.mailbox, "INBOX"), gte(messages.uid, Math.min(...uids))))
+    ).map((r) => r.uid)
+  )
+  const missing = uids.filter((u) => !have.has(u)).sort((a, b) => b - a)
+  const batch = missing.slice(0, BATCH_LIMIT)
+  const rows: ReturnType<typeof toRow>[] = []
+  if (batch.length) {
+    for await (const msg of client.fetch(batch.join(","), { uid: true, flags: true, internalDate: true, source: true }, { uid: true })) {
+      if (!msg.source) continue
+      const parsed = await simpleParser(msg.source, { skipImageLinks: true })
+      rows.push(toRow(accountId, msg.uid, msg.flags, parsed, msg.internalDate ? new Date(msg.internalDate) : undefined))
+    }
+  }
+  if (missing.length <= BATCH_LIMIT) backfilled.set(accountId, limit)
+  return rows
+}
 
 export function isSyncing(accountId: number) {
   return syncing.has(accountId)
 }
 
-/** 增量拉取 INBOX 新邮件：首次只取最近 FIRST_SYNC_LIMIT 封，之后按 UID 续拉。 */
+/** 增量拉取 INBOX 新邮件：首次取最新一批，之后按 UID 续拉；更早的邮件按该邮箱的同步数量逐批补齐。 */
 export async function syncAccount(accountId: number) {
   await ready()
   if (syncing.has(accountId)) return { added: 0, skipped: true }
@@ -193,6 +224,7 @@ export async function syncAccount(accountId: number) {
     syncing.delete(accountId)
     throw new Error("账户不存在")
   }
+  const { limit } = syncOf(account)
   const client = imapClient(configOf(account))
   let added = 0
   try {
@@ -206,12 +238,14 @@ export async function syncAccount(accountId: number) {
       if (fresh && account.uidValidity) {
         await db.delete(messages).where(and(eq(messages.accountId, accountId), eq(messages.mailbox, "INBOX")))
       }
+      if (fresh) backfilled.delete(accountId)
       const lastUid = fresh ? 0 : account.lastUid
       let range: string
       let byUid: boolean
       if (lastUid === 0) {
         if (box.exists === 0) range = ""
-        else range = `${Math.max(1, box.exists - FIRST_SYNC_LIMIT + 1)}:*`
+        // 先取最新的一批，更早的部分由 backfillOlder 逐批补齐
+        else range = `${Math.max(1, box.exists - Math.min(limit, BATCH_LIMIT) + 1)}:*`
         byUid = false
       } else {
         range = `${lastUid + 1}:*`
@@ -235,12 +269,9 @@ export async function syncAccount(accountId: number) {
           rows.push({ ...toRow(accountId, msg.uid, msg.flags, parsed, internal), automationStatus: lastUid > 0 ? ("pending" as const) : null })
           if (rows.length >= BATCH_LIMIT) break
         }
-        for (let i = 0; i < rows.length; i += 50) {
-          const chunk = rows.slice(i, i + 50)
-          const res = await db.insert(messages).values(chunk).onConflictDoNothing().returning({ id: messages.id })
-          added += res.length
-        }
+        added += await insertRows(rows)
       }
+      added += await insertRows(await backfillOlder(client, accountId, limit, box.exists))
       if (maxUid > 0) await backfillTrust(client, accountId, maxUid)
 
       await db
@@ -266,9 +297,24 @@ export async function syncAccount(accountId: number) {
   return { added, skipped: false }
 }
 
-export async function syncAll() {
+async function insertRows(rows: (ReturnType<typeof toRow> & { automationStatus?: "pending" | null })[]) {
+  let added = 0
+  for (let i = 0; i < rows.length; i += 50) {
+    const res = await db.insert(messages).values(rows.slice(i, i + 50)).onConflictDoNothing().returning({ id: messages.id })
+    added += res.length
+  }
+  return added
+}
+
+/** 同步全部邮箱；due 为 true 时只同步按各自间隔已到期的邮箱（自动同步用）。 */
+export async function syncAll(opts?: { due?: boolean }) {
   await ready()
-  const list = await db.select({ id: accounts.id }).from(accounts)
+  const now = Date.now()
+  const list = (await db.select().from(accounts)).filter((a) => {
+    if (!opts?.due) return true
+    const { intervalMinutes } = syncOf(a)
+    return intervalMinutes > 0 && (!a.lastSyncAt || now - a.lastSyncAt.getTime() >= intervalMinutes * 60_000 - 5_000)
+  })
   const results = await Promise.allSettled(list.map((a) => syncAccount(a.id)))
   return results.map((r, i) => ({
     accountId: list[i].id,
