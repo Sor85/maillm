@@ -66,7 +66,7 @@ function ToolButton({ label, onClick, children, active }: { label: string; onCli
 }
 
 /** 来源识别：原始发件地址 → AI 识别出的品牌/机构，用连线表达“识别”的过程。 */
-function SourceTrace({ m, onSender }: { m: MessageDetail; onSender: () => void }) {
+function SourceTrace({ m, onSender }: { m: MessageDetail; onSender?: () => void }) {
   const type = (m.sourceType ?? "unknown") as SenderType
   const Icon = SOURCE_ICON[type] ?? IconQuestionMark
   const recognized = m.aiStatus === "done" && m.sourceName
@@ -97,15 +97,22 @@ function SourceTrace({ m, onSender }: { m: MessageDetail; onSender: () => void }
           )}
         </div>
       </div>
-      <button
-        type="button"
-        onClick={onSender}
-        className="flex shrink-0 flex-col items-center rounded-xl px-2.5 py-1 transition hover:bg-card"
-        title="查看此发件人的全部邮件"
-      >
-        <span className="text-[16px] leading-6 font-semibold tabular-nums">{m.senderCount}</span>
-        <span className="text-[10.5px] text-muted-foreground">封往来</span>
-      </button>
+      {onSender ? (
+        <button
+          type="button"
+          onClick={onSender}
+          className="flex shrink-0 flex-col items-center rounded-xl px-2.5 py-1 transition hover:bg-card"
+          title="查看此发件人的全部邮件"
+        >
+          <span className="text-[16px] leading-6 font-semibold tabular-nums">{m.senderCount}</span>
+          <span className="text-[10.5px] text-muted-foreground">封往来</span>
+        </button>
+      ) : (
+        <span className="flex shrink-0 flex-col items-center px-2.5 py-1">
+          <span className="text-[16px] leading-6 font-semibold tabular-nums">{m.senderCount}</span>
+          <span className="text-[10.5px] text-muted-foreground">封往来</span>
+        </span>
+      )}
     </div>
   )
 }
@@ -249,7 +256,8 @@ export function MessageDetailPane({
   replyOpen: boolean
   setReplyOpen: (open: boolean) => void
   onChanged: () => void
-  onSender: (address: string) => void
+  /** 不传时「封往来」只展示数量，例如已按发件方筛选的弹窗 */
+  onSender?: (address: string) => void
 }) {
   const { data: m, isLoading, mutate } = useMessage(id)
   const [sheet, setSheet] = React.useState<UnsubscribeTarget | null>(null)
@@ -346,7 +354,7 @@ export function MessageDetailPane({
             </div>
           </div>
 
-          <SourceTrace m={m} onSender={() => onSender(m.fromAddress)} />
+          <SourceTrace m={m} onSender={onSender && (() => onSender(m.fromAddress))} />
           <InsightCard m={m} onRefresh={() => void mutate().then(onChanged)} />
           {m.unsubscribeMethods.length > 0 && <UnsubscribeCard m={m} onOpen={openSheet} />}
           <MailBody

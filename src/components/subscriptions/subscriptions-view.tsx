@@ -1,7 +1,6 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
@@ -23,6 +22,7 @@ import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { PageHeader } from "@/components/shell/page-header"
 import { JobStatusPill, METHOD_META, MethodPipeline } from "@/components/unsubscribe/job-timeline"
 import { UnsubscribeSheet, startUnsubscribe, type UnsubscribeTarget } from "@/components/unsubscribe/unsubscribe-sheet"
+import { SenderMailDialog } from "./sender-mail-dialog"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
@@ -156,6 +156,7 @@ function SubscriptionCard({
   onSelect,
   onStart,
   onOpen,
+  onView,
   starting,
 }: {
   s: Subscription
@@ -166,6 +167,8 @@ function SubscriptionCard({
   onSelect: (v: boolean) => void
   onStart: () => void
   onOpen: () => void
+  /** 在模态窗口中查看该发件方的邮件 */
+  onView: () => void
   starting: boolean
 }) {
   const done = isDone(s)
@@ -202,13 +205,14 @@ function SubscriptionCard({
         {selecting && canStart(s) ? (
           <Checkbox checked={selected} onCheckedChange={(v) => onSelect(!!v)} aria-label="选择" className="mt-1" />
         ) : (
-          <Link
-            href={`/inbox?account=${s.accountId}&sender=${encodeURIComponent(s.address)}`}
-            className="rounded-md p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground"
+          <button
+            type="button"
+            onClick={onView}
+            className="rounded-md p-1 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100"
             aria-label="查看邮件"
           >
             <IconArrowUpRight className="size-4" />
-          </Link>
+          </button>
         )}
       </div>
 
@@ -340,6 +344,7 @@ export function SubscriptionsView() {
   const [selected, setSelected] = React.useState<Set<string>>(new Set())
   const [starting, setStarting] = React.useState<Set<string>>(new Set())
   const [sheet, setSheet] = React.useState<UnsubscribeTarget | null>(null)
+  const [viewing, setViewing] = React.useState<Subscription | null>(null)
 
   const list = React.useMemo(() => {
     let l = subs ?? []
@@ -516,6 +521,7 @@ export function SubscriptionsView() {
                       starting={starting.has(keyOf(s))}
                       onStart={() => start(s)}
                       onOpen={() => s.job && setSheet(targetOf(s, s.job.id))}
+                      onView={() => setViewing(s)}
                     />
                   ))}
                 </AnimatePresence>
@@ -553,6 +559,8 @@ export function SubscriptionsView() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <SenderMailDialog sub={viewing} onOpenChange={(o) => !o && setViewing(null)} onChanged={() => void mutate()} />
 
       <UnsubscribeSheet
         target={sheet}
