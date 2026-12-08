@@ -9,6 +9,7 @@ import { api } from "@/lib/fetcher"
 import { CHANNEL_GROUPS, CHANNEL_TYPES, channelDef, fieldActive, type ChannelField, type ChannelGroup, type ChannelType, type ChannelTypeDef } from "@/lib/automation/channel-types"
 import type { ChannelView } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
+import { AutoHeight } from "@/components/ui/auto-height"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -141,161 +142,163 @@ export function ChannelDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 overflow-hidden p-0 text-[14px] leading-[1.55] sm:max-w-[560px]">
-        <AnimatePresence mode="wait" initial={false}>
-          {!def ? (
-            <motion.div key="pick" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.16 }}>
-              <DialogHeader className="px-5 pt-5 pb-3">
-                <DialogTitle>添加通道</DialogTitle>
-                <DialogDescription>通道是规则命中后发送消息的目标，也可作为 bot 接收消息</DialogDescription>
-              </DialogHeader>
-              <ScrollArea viewportClassName="max-h-[min(560px,calc(100dvh-10rem))]">
-                <div className="space-y-4 px-5 pb-5">
-                  {(Object.keys(CHANNEL_GROUPS) as ChannelGroup[]).map((g) => (
-                    <div key={g} className="space-y-2">
-                      <div className="text-[12px] font-medium text-muted-foreground">{CHANNEL_GROUPS[g]}</div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {CHANNEL_TYPES.filter((d) => d.group === g).map((d) => (
-                          <button
-                            key={d.type}
-                            type="button"
-                            onClick={() => pick(d)}
-                            className="flex items-start gap-2.5 rounded-xl bg-muted/40 p-3 text-left ring-1 ring-border/70 transition hover:bg-card hover:shadow-[var(--panel-shadow)]"
-                          >
-                            <ChannelGlyph type={d.type} />
-                            <span className="min-w-0">
-                              <span className="block text-[13px] font-medium">{d.label}</span>
-                              <span className="line-clamp-2 block text-[11.5px] leading-[17px] text-muted-foreground">{d.description}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </motion.div>
-          ) : (
-            <motion.form
-              key="form"
-              initial={{ opacity: 0, x: 12 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: 12 }}
-              transition={{ duration: 0.16 }}
-              onSubmit={(e) => {
-                e.preventDefault()
-                void save(true)
-              }}
-            >
-              <DialogHeader className="flex-row items-center gap-3 px-5 pt-5 pb-3">
-                {!channel && !saved && (
-                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setType(null)} aria-label="返回">
-                    <IconArrowLeft />
-                  </Button>
-                )}
-                <ChannelGlyph type={def.type} className="size-[34px]" />
-                <div className="min-w-0 text-left">
-                  <DialogTitle>{saved ? `编辑 ${saved.name}` : `添加 ${def.label}`}</DialogTitle>
-                  <DialogDescription className="line-clamp-2 text-[12px]">{def.description}</DialogDescription>
-                </div>
-              </DialogHeader>
-
-              <ScrollArea viewportClassName="max-h-[min(520px,calc(100dvh-14rem))]">
-                <div className="space-y-3 px-5 pb-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ch-name">名称</Label>
-                    <Input id="ch-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
-                  </div>
-
-                  {def.type === "webhook" && (
-                    <div className="space-y-1.5">
-                      <Label>请求体预设</Label>
-                      <div className="flex flex-wrap gap-1.5">
-                        {WEBHOOK_PRESETS.map((p) => (
-                          <OptionChip key={p.label} active={(values.body ?? "") === p.body} onClick={() => setValues((v) => ({ ...v, body: p.body }))}>
-                            {p.label}
-                          </OptionChip>
-                        ))}
-                      </div>
-                      <p className="text-[11.5px] text-muted-foreground">{WEBHOOK_PRESETS.find((p) => p.body === (values.body ?? ""))?.hint ?? "自定义请求体"}</p>
-                    </div>
-                  )}
-
-                  {def.fields
-                    .filter((f) => fieldActive(f, merged))
-                    .map((f) => (
-                      <FieldInput
-                        key={f.key}
-                        field={f}
-                        value={f.secret ? secrets[f.key] : values[f.key]}
-                        stored={!!saved?.secrets[f.key]}
-                        onChange={(v) => (f.secret ? setSecrets((s) => ({ ...s, [f.key]: v })) : setValues((s) => ({ ...s, [f.key]: v ?? "" })))}
-                      />
-                    ))}
-
-                  {def.interactive && (
-                    <div className="space-y-2.5 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
-                      <label className="flex items-start gap-3">
-                        <span className="flex-1">
-                          <span className="block text-[13px] font-medium">作为 bot 交互</span>
-                          <span className="block text-[12px] leading-[18px] text-muted-foreground">
-                            {INTERACTIVE_HINTS[def.type]}
-                          </span>
-                        </span>
-                        <Switch checked={interactive} onCheckedChange={setInteractive} />
-                      </label>
-                      {def.type === "onebot" && interactive && (
-                        <div className="space-y-1">
-                          <div className="text-[12px] text-muted-foreground">回调地址</div>
-                          {callback ? (
-                            <div className="flex items-center gap-1.5">
-                              <code className="min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1 font-mono text-[12px] ring-1 ring-border">{callback}</code>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label="复制回调地址"
-                                onClick={() => void navigator.clipboard.writeText(callback).then(() => toast.success("已复制回调地址"))}
-                              >
-                                <IconCopy />
-                              </Button>
-                            </div>
-                          ) : (
-                            <p className="text-[12px] text-muted-foreground">保存后生成回调地址</p>
-                          )}
-                          <p className="text-[11.5px] text-muted-foreground">OneBot 实现需能访问该地址；未设置 Access Token 和上报签名密钥时，回调请求一律拒绝。</p>
+        <AutoHeight>
+          <AnimatePresence mode="wait" initial={false}>
+            {!def ? (
+              <motion.div key="pick" initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.16 }}>
+                <DialogHeader className="px-5 pt-5 pb-3">
+                  <DialogTitle>添加通道</DialogTitle>
+                  <DialogDescription>通道是规则命中后发送消息的目标，也可作为 bot 接收消息</DialogDescription>
+                </DialogHeader>
+                <ScrollArea viewportClassName="max-h-[min(760px,calc(100dvh-10rem))]">
+                  <div className="space-y-4 px-5 pb-5">
+                    {(Object.keys(CHANNEL_GROUPS) as ChannelGroup[]).map((g) => (
+                      <div key={g} className="space-y-2">
+                        <div className="text-[12px] font-medium text-muted-foreground">{CHANNEL_GROUPS[g]}</div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {CHANNEL_TYPES.filter((d) => d.group === g).map((d) => (
+                            <button
+                              key={d.type}
+                              type="button"
+                              onClick={() => pick(d)}
+                              className="flex items-start gap-2.5 rounded-xl bg-muted/40 p-3 text-left ring-1 ring-border/70 transition hover:bg-card hover:shadow-[var(--panel-shadow)]"
+                            >
+                              <ChannelGlyph type={d.type} />
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-medium">{d.label}</span>
+                                <span className="line-clamp-2 block text-[11.5px] leading-[17px] text-muted-foreground">{d.description}</span>
+                              </span>
+                            </button>
+                          ))}
                         </div>
-                      )}
-                    </div>
+                      </div>
+                    ))}
+                  </div>
+                </ScrollArea>
+              </motion.div>
+            ) : (
+              <motion.form
+                key="form"
+                initial={{ opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 12 }}
+                transition={{ duration: 0.16 }}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void save(true)
+                }}
+              >
+                <DialogHeader className="flex-row items-center gap-3 px-5 pt-5 pb-3">
+                  {!channel && !saved && (
+                    <Button type="button" variant="ghost" size="icon-sm" onClick={() => setType(null)} aria-label="返回">
+                      <IconArrowLeft />
+                    </Button>
                   )}
+                  <ChannelGlyph type={def.type} className="size-[34px]" />
+                  <div className="min-w-0 text-left">
+                    <DialogTitle>{saved ? `编辑 ${saved.name}` : `添加 ${def.label}`}</DialogTitle>
+                    <DialogDescription className="line-clamp-2 text-[12px]">{def.description}</DialogDescription>
+                  </div>
+                </DialogHeader>
 
-                  {result && (
-                    <div
-                      className={cn(
-                        "flex items-start gap-2 rounded-lg px-3 py-2 text-[12px] ring-1",
-                        result.ok ? "bg-[var(--status-good)]/8 text-[var(--status-good)] ring-[var(--status-good)]/30" : "bg-destructive/5 text-destructive ring-destructive/30"
-                      )}
-                    >
-                      {result.ok ? <IconCheck className="mt-0.5 size-3.5 shrink-0" /> : <IconPlugConnected className="mt-0.5 size-3.5 shrink-0" />}
-                      <span className="min-w-0 break-words">{result.ok ? `测试消息已发送 · ${result.detail}` : result.detail}</span>
+                <ScrollArea viewportClassName="max-h-[min(680px,calc(100dvh-14rem))]">
+                  <div className="space-y-3 px-5 pb-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ch-name">名称</Label>
+                      <Input id="ch-name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} />
                     </div>
-                  )}
+
+                    {def.type === "webhook" && (
+                      <div className="space-y-1.5">
+                        <Label>请求体预设</Label>
+                        <div className="flex flex-wrap gap-1.5">
+                          {WEBHOOK_PRESETS.map((p) => (
+                            <OptionChip key={p.label} active={(values.body ?? "") === p.body} onClick={() => setValues((v) => ({ ...v, body: p.body }))}>
+                              {p.label}
+                            </OptionChip>
+                          ))}
+                        </div>
+                        <p className="text-[11.5px] text-muted-foreground">{WEBHOOK_PRESETS.find((p) => p.body === (values.body ?? ""))?.hint ?? "自定义请求体"}</p>
+                      </div>
+                    )}
+
+                    {def.fields
+                      .filter((f) => fieldActive(f, merged))
+                      .map((f) => (
+                        <FieldInput
+                          key={f.key}
+                          field={f}
+                          value={f.secret ? secrets[f.key] : values[f.key]}
+                          stored={!!saved?.secrets[f.key]}
+                          onChange={(v) => (f.secret ? setSecrets((s) => ({ ...s, [f.key]: v })) : setValues((s) => ({ ...s, [f.key]: v ?? "" })))}
+                        />
+                      ))}
+
+                    {def.interactive && (
+                      <div className="space-y-2.5 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60">
+                        <label className="flex items-start gap-3">
+                          <span className="flex-1">
+                            <span className="block text-[13px] font-medium">作为 bot 交互</span>
+                            <span className="block text-[12px] leading-[18px] text-muted-foreground">
+                              {INTERACTIVE_HINTS[def.type]}
+                            </span>
+                          </span>
+                          <Switch checked={interactive} onCheckedChange={setInteractive} />
+                        </label>
+                        {def.type === "onebot" && interactive && (
+                          <div className="space-y-1">
+                            <div className="text-[12px] text-muted-foreground">回调地址</div>
+                            {callback ? (
+                              <div className="flex items-center gap-1.5">
+                                <code className="min-w-0 flex-1 truncate rounded-md bg-background px-2 py-1 font-mono text-[12px] ring-1 ring-border">{callback}</code>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label="复制回调地址"
+                                  onClick={() => void navigator.clipboard.writeText(callback).then(() => toast.success("已复制回调地址"))}
+                                >
+                                  <IconCopy />
+                                </Button>
+                              </div>
+                            ) : (
+                              <p className="text-[12px] text-muted-foreground">保存后生成回调地址</p>
+                            )}
+                            <p className="text-[11.5px] text-muted-foreground">OneBot 实现需能访问该地址；未设置 Access Token 和上报签名密钥时，回调请求一律拒绝。</p>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {result && (
+                      <div
+                        className={cn(
+                          "flex items-start gap-2 rounded-lg px-3 py-2 text-[12px] ring-1",
+                          result.ok ? "bg-[var(--status-good)]/8 text-[var(--status-good)] ring-[var(--status-good)]/30" : "bg-destructive/5 text-destructive ring-destructive/30"
+                        )}
+                      >
+                        {result.ok ? <IconCheck className="mt-0.5 size-3.5 shrink-0" /> : <IconPlugConnected className="mt-0.5 size-3.5 shrink-0" />}
+                        <span className="min-w-0 break-words">{result.ok ? `测试消息已发送 · ${result.detail}` : result.detail}</span>
+                      </div>
+                    )}
+                  </div>
+                </ScrollArea>
+
+                <div className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
+                  <span className="mr-auto min-w-0 truncate text-[11.5px] text-muted-foreground">{missing ? `请填写「${missing.label}」` : "配置经 AES-256-GCM 加密后存储在本地"}</span>
+                  <Button type="button" variant="outline" size="sm" onClick={test} disabled={!!busy || !!missing}>
+                    {busy === "test" ? <IconLoader2 className="animate-spin" /> : <IconPlugConnected />}
+                    发送测试
+                  </Button>
+                  <Button type="submit" size="sm" disabled={!!busy || !!missing}>
+                    {busy === "save" ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
+                    保存
+                  </Button>
                 </div>
-              </ScrollArea>
-
-              <div className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
-                <span className="mr-auto min-w-0 truncate text-[11.5px] text-muted-foreground">{missing ? `请填写「${missing.label}」` : "配置经 AES-256-GCM 加密后存储在本地"}</span>
-                <Button type="button" variant="outline" size="sm" onClick={test} disabled={!!busy || !!missing}>
-                  {busy === "test" ? <IconLoader2 className="animate-spin" /> : <IconPlugConnected />}
-                  发送测试
-                </Button>
-                <Button type="submit" size="sm" disabled={!!busy || !!missing}>
-                  {busy === "save" ? <IconLoader2 className="animate-spin" /> : <IconCheck />}
-                  保存
-                </Button>
-              </div>
-            </motion.form>
-          )}
-        </AnimatePresence>
+              </motion.form>
+            )}
+          </AnimatePresence>
+        </AutoHeight>
       </DialogContent>
     </Dialog>
   )
