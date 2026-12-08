@@ -2,6 +2,37 @@
 
 聚合多个邮箱的 AI 收件箱。通过 IMAP/SMTP 接入 Gmail、Outlook、QQ、网易、iCloud 等邮箱，邮件存储在本地 SQLite，AI 能力基于 [Vercel AI SDK](https://ai-sdk.dev)。
 
+## 界面预览
+
+截图使用演示数据。
+
+<table>
+  <tr>
+    <th width="50%">概览</th>
+    <th width="50%">收件箱</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/overview.webp" alt="概览：AI 收件箱简报与值得关注的邮件、未读/今日/重要/广告指标、近 14 天分邮箱收信趋势、AI 分类分布"></td>
+    <td><img src="docs/images/inbox.webp" alt="收件箱：邮箱与 AI 分类筛选、带 AI 摘要的邮件列表，右侧邮件详情显示发件人、AI 摘要、要点与重要度"></td>
+  </tr>
+  <tr>
+    <th>订阅管理</th>
+    <th>设置 · 邮箱账户</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/subscriptions.webp" alt="订阅管理：退订进度、每周订阅邮件量、退订方式统计，按发件方聚合的订阅卡片与一键退订"></td>
+    <td><img src="docs/images/settings-accounts.webp" alt="设置窗口的邮箱账户页：Gmail、Outlook、QQ 邮箱卡片，显示邮件数、未读数、已读比例与同步状态"></td>
+  </tr>
+  <tr>
+    <th>设置 · AI 服务</th>
+    <th>设置 · 分类</th>
+  </tr>
+  <tr>
+    <td><img src="docs/images/settings-ai.webp" alt="设置窗口的 AI 服务页：选择 OpenAI、Anthropic、Google 或兼容接口，填写 API Key，分别指定分析模型与退订 Agent 模型"></td>
+    <td><img src="docs/images/settings-categories.webp" alt="设置窗口的分类页：各 AI 分类的颜色、邮件数与判定说明，可新增、编辑、删除，或按当前分类重新分析全部邮件"></td>
+  </tr>
+</table>
+
 ## 功能
 
 | 模块 | 说明 |
