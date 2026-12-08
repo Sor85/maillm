@@ -8,6 +8,7 @@ import { cn } from "cn"
 import { shortTime } from "@/lib/format"
 import { useCategories, type AccountSummary, type ListItem, type Serialized } from "@/hooks/use-data"
 import { AISpark, ImportanceMeter } from "@/components/mail/indicators"
+import { AccountBadge } from "@/components/mail/account-avatar"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -25,12 +26,12 @@ function groupOf(date: string) {
 function MessageRow({
   m,
   selected,
-  accountColor,
+  account,
   onSelect,
 }: {
   m: ListItem
   selected: boolean
-  accountColor?: number
+  account?: Serialized<AccountSummary>
   onSelect: () => void
 }) {
   const name = m.sourceName || m.fromName || m.fromAddress
@@ -55,14 +56,10 @@ function MessageRow({
           transition={{ type: "spring", stiffness: 600, damping: 42 }}
         />
       )}
-      <div className="relative mt-0.5">
+      {/* self-start：不随整行拉伸，账户角标才能贴在头像右下角 */}
+      <div className="relative mt-0.5 self-start">
         <SenderAvatar name={name} address={m.fromAddress} domain={m.sourceDomain} size={34} />
-        {accountColor !== undefined && (
-          <span
-            className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background"
-            style={{ background: `var(--series-${(accountColor % 8) + 1})` }}
-          />
-        )}
+        {account && <AccountBadge name={account.name} email={account.email} src={account.avatar} className="absolute -right-0.5 -bottom-0.5" />}
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
@@ -146,7 +143,7 @@ export function MessageList({
     viewport.current?.querySelector(`[data-id="${selectedId}"]`)?.scrollIntoView({ block: "nearest" })
   }, [selectedId])
 
-  const colorOf = React.useMemo(() => new Map(accounts?.map((a) => [a.id, a.color])), [accounts])
+  const accountOf = React.useMemo(() => new Map(accounts?.map((a) => [a.id, a])), [accounts])
 
   const groups = React.useMemo(() => {
     const out: { label: string; items: ListItem[] }[] = []
@@ -197,7 +194,7 @@ export function MessageList({
                         m={m}
                         selected={m.id === selectedId}
                         onSelect={() => onSelect(m.id)}
-                        accountColor={showAccount ? colorOf.get(m.accountId) : undefined}
+                        account={showAccount ? accountOf.get(m.accountId) : undefined}
                       />
                     </motion.div>
                   ))}

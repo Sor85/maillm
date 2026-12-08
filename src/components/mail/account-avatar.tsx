@@ -146,3 +146,32 @@ export function AccountAvatar({
     </span>
   )
 }
+
+/**
+ * 收件账户角标：叠在发件人头像右下角的小圆头像，区分邮件来自哪个邮箱。
+ * 默认尺寸与 40px 账户头像上的服务商徽标一致：内圆约 14.5px，加 2px 描边外径约 18px。
+ * 不画服务商徽标，只显示账户头像；头像未加载时用与账户头像同色系的字母圆。
+ */
+export function AccountBadge({ name, email, src, size = (BADGE.r - BADGE_INSET) * 2, className }: { name?: string | null; email: string; src?: string | null; size?: number; className?: string }) {
+  const hue = hashHue(email)
+  const photo = useLoadedImage(src)
+  return (
+    <span
+      title={`收件账户：${email}`}
+      className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white ring-2 ring-background select-none", className)}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.56),
+        background: `linear-gradient(135deg, oklch(0.78 0.11 ${hue}), oklch(0.62 0.15 ${(hue + 40) % 360}))`,
+      }}
+    >
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={photo} alt="" className="size-full object-cover" />
+      ) : (
+        ([...(name || email).trim()][0]?.toUpperCase() ?? "?")
+      )}
+    </span>
+  )
+}
