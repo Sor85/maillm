@@ -54,6 +54,16 @@ pnpm exec playwright install chromium   # AI 浏览器退订需要
 pnpm build && pnpm start -H 0.0.0.0     # 或 pnpm dev
 ```
 
+### Docker
+
+镜像发布在 `ghcr.io/sor85/maillm`，支持 `linux/amd64` 与 `linux/arm64`，已内置 AI 浏览器退订所需的 Chromium。
+
+```bash
+docker run -d --name maillm -p 3000:3000 -v maillm-data:/app/data ghcr.io/sor85/maillm:latest
+```
+
+或使用仓库中的 [`docker-compose.yml`](./docker-compose.yml)：`docker compose up -d`。数据库、加密密钥与退订截图都保存在 `/app/data`，需挂载持久化卷；容器以 `node` 用户（UID 1000）运行，挂载宿主目录时需保证该用户可写。
+
 打开页面后在 **设置 → 邮箱账户** 添加邮箱（多数服务商需要开启 IMAP 并使用授权码/应用密码），在 **设置 → AI 服务** 选择 OpenAI、Anthropic、Google 或任意 OpenAI 兼容接口并填写模型。
 
 ## 环境变量（均可选）

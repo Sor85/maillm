@@ -1,0 +1,15 @@
+services:
+  maillm:
+    image: ghcr.io/sor85/maillm:latest
+    container_name: maillm
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - maillm-data:/app/data
+    environment:
+      TZ: Asia/Shanghai
+      # MAILLM_PASSWORD: change-me
+
+volumes:
+  maillm-data:
