@@ -4,6 +4,7 @@ import * as React from "react"
 import useSWR, { type SWRConfiguration } from "swr"
 import useSWRInfinite from "swr/infinite"
 import type { Digest } from "@/lib/ai/digest"
+import type { AnalysisOverview } from "@/lib/ai/queue"
 import { DEFAULT_CATEGORIES, findCategory, slotColor, type Category } from "@/lib/categories"
 import type { Automation, Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
 import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
@@ -27,6 +28,13 @@ export function useSubscriptions() {
   return useSWR<Subscription[]>("/api/subscriptions", fetcher, {
     // 有进行中的退订任务时加快轮询
     refreshInterval: (data) => (data?.some((s) => s.job && (s.job.status === "queued" || s.job.status === "running")) ? 1500 : 30_000),
+  })
+}
+
+/** 分析详情：弹窗打开时才请求，队列运行中加快轮询。 */
+export function useAnalysis(enabled: boolean) {
+  return useSWR<AnalysisOverview>(enabled ? "/api/analysis" : null, fetcher, {
+    refreshInterval: (d) => (d?.queue.running ? 1500 : 10_000),
   })
 }
 
@@ -180,4 +188,4 @@ export function useAutomationSettings() {
   return useSWR<{ publicURL: string }>("/api/settings/automation", fetcher)
 }
 
-export type { AccountSummary, DashboardStats, Digest, MessageListItem, Subscription }
+export type { AccountSummary, AnalysisOverview, DashboardStats, Digest, MessageListItem, Subscription }

@@ -10,6 +10,7 @@ import {
   IconEye,
   IconEyeOff,
   IconFingerprint,
+  IconLanguage,
   IconLoader2,
   IconMailOff,
   IconMessageChatbot,
@@ -328,10 +329,14 @@ export function AISettingsForm({ actionsSlot }: { actionsSlot?: HTMLElement | nu
             </span>
             <Switch checked={v.agentVision} onCheckedChange={(c) => set("agentVision", c)} />
           </label>
-        </div>
-        <div className="flex items-center gap-3">
-          <Label htmlFor="ai-lang" className="w-24 shrink-0">输出语言</Label>
-          <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} className="max-w-[200px]" />
+          <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60 sm:col-span-2">
+            <IconLanguage className="mt-0.5 size-5 shrink-0 self-start text-muted-foreground" stroke={1.8} />
+            <label htmlFor="ai-lang" className="min-w-0 flex-1">
+              <span className="block text-[13px] font-medium">输出语言</span>
+              <span className="block text-[12px] text-muted-foreground">摘要、要点、回复草稿与收件箱简报使用的语言，可填写任意语言名称</span>
+            </label>
+            <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} placeholder="简体中文" className="w-40 shrink-0 bg-card" />
+          </div>
         </div>
       </Section>
     </div>

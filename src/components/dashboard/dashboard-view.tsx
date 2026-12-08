@@ -31,6 +31,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ActivePill } from "@/components/ui/active-pill"
 import { PageHeader } from "@/components/shell/page-header"
+import { AnalysisDialog } from "./analysis-dialog"
 import { Onboarding } from "./onboarding"
 
 const fadeUp = {
@@ -493,13 +494,15 @@ function TopSenders({ stats }: { stats?: DashboardStats }) {
 
 /* ---------------- AI 队列 & 退订入口 ---------------- */
 
-function QueueStrip({ stats }: { stats?: DashboardStats }) {
+function QueueStrip({ stats, onChanged }: { stats?: DashboardStats; onChanged: () => void }) {
+  const [open, setOpen] = React.useState(false)
   const q = stats?.queue
   const t = stats?.totals
   const progress = t && t.total ? t.analyzed / t.total : 0
+  const left = t ? t.total - t.analyzed : 0
   return (
     <Tile delay={0.28} className="col-span-full flex flex-col p-0 sm:flex-row sm:items-stretch">
-      <div className="flex flex-1 items-center gap-4 px-5 py-4">
+      <button type="button" onClick={() => setOpen(true)} className="group flex flex-1 items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40">
         <Ring value={progress} size={48} stroke={5} color="var(--ai)">
           <AISpark className={cn("size-5", q?.running && "animate-pulse")} />
         </Ring>
@@ -509,13 +512,15 @@ function QueueStrip({ stats }: { stats?: DashboardStats }) {
           </div>
           <div className="text-[12px] text-muted-foreground">
             {t ? `${t.analyzed} / ${t.total} 封已完成摘要、分类与来源识别` : "加载中"}
-            {q?.running && q.total > 0 && ` · 本轮 ${q.processed}/${q.total}`}
+            {q?.running && q.total > 0 ? ` · 本轮 ${q.processed}/${q.total}` : left > 0 && ` · ${left} 封未完成`}
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted">
             <motion.div className="h-full rounded-full bg-ai" animate={{ width: `${progress * 100}%` }} />
           </div>
         </div>
-      </div>
+        <IconArrowUpRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+      </button>
+      <AnalysisDialog open={open} onOpenChange={setOpen} onChanged={onChanged} />
       <div className="hidden w-px bg-border sm:block" />
       <Link href="/subscriptions" className="group flex flex-1 items-center gap-4 px-5 py-4 transition-colors hover:bg-muted/40">
         <span
@@ -547,7 +552,7 @@ function EmptyHint({ children, icon }: { children: React.ReactNode; icon?: React
 
 export function DashboardView() {
   const { data: accounts, isLoading: accountsLoading } = useAccounts()
-  const { data: stats } = useStats()
+  const { data: stats, mutate: mutateStats } = useStats()
 
   if (!accountsLoading && accounts && accounts.length === 0) return <Onboarding />
 
@@ -565,7 +570,7 @@ export function DashboardView() {
         <VolumeChart stats={stats} />
         <CategoryDonut stats={stats} />
         <TopSenders stats={stats} />
-        <QueueStrip stats={stats} />
+        <QueueStrip stats={stats} onChanged={() => void mutateStats()} />
         </div>
       </ScrollArea>
     </>

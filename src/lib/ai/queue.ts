@@ -1,6 +1,6 @@
 import "server-only"
 
-import { desc, eq, inArray } from "drizzle-orm"
+import { count, desc, eq, inArray } from "drizzle-orm"
 import { db, messages, ready } from "@/lib/db"
 import { errorText } from "@/lib/mail/client"
 import { enqueueAutomation } from "@/lib/automation/engine"
@@ -11,9 +11,9 @@ import { analyzeMessage } from "./analyze"
 const CONCURRENCY = Number(process.env.MAILLM_AI_CONCURRENCY ?? 3)
 
 const g = globalThis as unknown as {
-  __maillmQueue?: { running: boolean; again: boolean; processed: number; total: number }
+  __maillmQueue?: { running: boolean; again: boolean; manual: boolean; processed: number; total: number }
 }
-const state = (g.__maillmQueue ??= { running: false, again: false, processed: 0, total: 0 })
+const state = (g.__maillmQueue ??= { running: false, again: false, manual: false, processed: 0, total: 0 })
 
 export function queueState() {
   return { running: state.running, processed: state.processed, total: state.total }
@@ -43,7 +43,8 @@ export async function analyzeOne(id: number) {
 
 async function drain() {
   const s = await getAISettings()
-  if (!s.autoAnalyze || !s.model) return false
+  // 手动触发的一轮不受「自动分析新邮件」开关限制
+  if ((!s.autoAnalyze && !state.manual) || !s.model) return false
   const pending = await db
     .select({ id: messages.id })
     .from(messages)
@@ -73,8 +74,9 @@ async function drain() {
   return !stop && pending.length === 200
 }
 
-/** 触发后台分析；正在运行时只标记再跑一轮，避免并发重复处理。 */
-export function enqueueAnalysis() {
+/** 触发后台分析；正在运行时只标记再跑一轮，避免并发重复处理。manual 为 true 时本轮忽略自动分析开关。 */
+export function enqueueAnalysis(opts?: { manual?: boolean }) {
+  if (opts?.manual) state.manual = true
   if (state.running) {
     state.again = true
     return
@@ -94,14 +96,42 @@ export function enqueueAnalysis() {
       console.error("[maillm] analysis queue failed", e)
     } finally {
       state.running = false
+      state.manual = false
       state.total = 0
     }
   })()
 }
 
-export async function resetForReanalysis(ids?: number[]) {
+export async function resetForReanalysis(ids?: number[], opts?: { manual?: boolean }) {
   await ready()
   const where = ids?.length ? inArray(messages.id, ids) : eq(messages.aiStatus, "error")
   await db.update(messages).set({ aiStatus: "pending", aiError: null }).where(where)
-  enqueueAnalysis()
+  enqueueAnalysis(opts)
 }
+
+/** 分析概况：各状态数量、队列进度与失败原因，供概览页的分析详情弹窗使用。 */
+export async function analysisOverview() {
+  await ready()
+  const s = await getAISettings()
+  const rows = await db.select({ status: messages.aiStatus, n: count() }).from(messages).groupBy(messages.aiStatus)
+  const counts = { pending: 0, running: 0, done: 0, error: 0 }
+  for (const r of rows) counts[r.status] = r.n
+  const errors = await db
+    .select({ error: messages.aiError, n: count() })
+    .from(messages)
+    .where(eq(messages.aiStatus, "error"))
+    .groupBy(messages.aiError)
+    .orderBy(desc(count()))
+    .limit(5)
+  return {
+    counts,
+    total: counts.pending + counts.running + counts.done + counts.error,
+    queue: { ...queueState(), manual: state.manual },
+    errors: errors.map((e) => ({ error: e.error || "未知错误", n: e.n })),
+    autoAnalyze: s.autoAnalyze,
+    model: s.model,
+    configured: !!s.model && (!!s.apiKey || !!process.env.AI_API_KEY),
+  }
+}
+
+export type AnalysisOverview = Awaited<ReturnType<typeof analysisOverview>>
