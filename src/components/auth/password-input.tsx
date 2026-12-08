@@ -4,6 +4,7 @@ import * as React from "react"
 import { IconEye, IconEyeOff } from "@tabler/icons-react"
 import { cn } from "cn"
 import { Input } from "@/components/ui/input"
+import { ALLOW_PASSWORD_MANAGER } from "@/lib/password-manager"
 
 /** 带显示/隐藏切换的密码输入框，登录页与设置页共用。 */
 export function PasswordInput({
@@ -32,6 +33,8 @@ export function PasswordInput({
         autoFocus={autoFocus}
         autoComplete={autoComplete}
         required
+        // 本站访问密码，允许密码管理器保存与填充
+        {...ALLOW_PASSWORD_MANAGER}
         className={cn("pr-10", className)}
       />
       <button

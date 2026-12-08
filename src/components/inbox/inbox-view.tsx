@@ -20,6 +20,7 @@ import { Kbd } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { NO_PASSWORD_MANAGER } from "@/lib/password-manager"
 import { InboxFilters } from "./inbox-filters"
 import { MessageDetailPane } from "./message-detail"
 import { MessageList } from "./message-list"
@@ -242,6 +243,7 @@ export function InboxView() {
           <div className="relative flex h-8 min-w-0 flex-1 items-center rounded-lg bg-muted/70 ring-1 ring-transparent transition focus-within:bg-background focus-within:ring-ring/40">
             <IconSearch className="ml-2.5 size-4 shrink-0 text-muted-foreground" />
             <input
+              {...NO_PASSWORD_MANAGER}
               ref={searchRef}
               value={query}
               onChange={(e) => setQuery(e.target.value)}

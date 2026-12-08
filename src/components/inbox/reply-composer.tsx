@@ -18,6 +18,7 @@ import type { MessageDetail } from "@/hooks/use-data"
 import { AISpark } from "@/components/mail/indicators"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
+import { NO_PASSWORD_MANAGER } from "@/lib/password-manager"
 
 const TONES = [
   { id: "friendly", label: "友好", icon: IconMoodSmile, color: "var(--series-3)" },
@@ -132,9 +133,9 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
       <div className="space-y-2.5 px-4 pt-3">
         <div className="grid grid-cols-[48px_1fr] items-center gap-y-1.5 text-[12.5px]">
           <label htmlFor="reply-to" className="text-muted-foreground">收件人</label>
-          <input id="reply-to" value={to} onChange={(e) => setTo(e.target.value)} className="h-7 rounded-md bg-transparent px-1.5 outline-none focus:bg-muted/60" />
+          <input {...NO_PASSWORD_MANAGER} id="reply-to" value={to} onChange={(e) => setTo(e.target.value)} className="h-7 rounded-md bg-transparent px-1.5 outline-none focus:bg-muted/60" />
           <label htmlFor="reply-subject" className="text-muted-foreground">主题</label>
-          <input id="reply-subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-7 rounded-md bg-transparent px-1.5 outline-none focus:bg-muted/60" />
+          <input {...NO_PASSWORD_MANAGER} id="reply-subject" value={subject} onChange={(e) => setSubject(e.target.value)} className="h-7 rounded-md bg-transparent px-1.5 outline-none focus:bg-muted/60" />
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -158,6 +159,7 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
             )
           })}
           <input
+            {...NO_PASSWORD_MANAGER}
             value={intent}
             onChange={(e) => setIntent(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && (e.preventDefault(), void generate())}
@@ -168,6 +170,7 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
 
         <div className="relative">
           <textarea
+            {...NO_PASSWORD_MANAGER}
             ref={area}
             value={text}
             onChange={(e) => setText(e.target.value)}

@@ -27,6 +27,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ActivePill } from "@/components/ui/active-pill"
+import { NO_PASSWORD_MANAGER } from "@/lib/password-manager"
 
 type View = "todo" | "done" | "all"
 type Sort = "volume" | "recent" | "ads"
@@ -390,6 +391,7 @@ export function SubscriptionsView() {
             <div className="ml-auto flex h-8 w-56 items-center rounded-lg bg-muted/70 ring-1 ring-transparent focus-within:bg-background focus-within:ring-ring/40">
               <IconSearch className="ml-2.5 size-4 text-muted-foreground" />
               <input
+                {...NO_PASSWORD_MANAGER}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="搜索发件方"
