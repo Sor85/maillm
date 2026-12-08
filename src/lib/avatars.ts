@@ -12,6 +12,8 @@ import path from "node:path"
 const DIR = path.resolve(process.env.MAILLM_DATA_DIR ?? "data", "avatars")
 const TTL = 7 * 86_400_000
 export const MAX_AVATAR_BYTES = 1024 * 1024
+/** 自动获取头像的版本：调整来源或尺寸时加一，缓存文件名与头像地址随之变化，旧缓存全部失效 */
+export const AUTO_AVATAR_VERSION = 2
 
 const customFile = (id: number) => path.join(DIR, `account-${id}`)
 const autoKey = (email: string) => createHash("sha256").update(email.trim().toLowerCase()).digest("hex")
@@ -44,12 +46,13 @@ export async function removeCustomAvatar(id: number) {
   await fs.rm(customFile(id), { force: true })
 }
 
+// 头像在侧栏按约 1.3 倍放大裁切，高分屏 40px 显示需要 100px 以上；QQ 可选 40/100/140/640，取 640
 function sources(email: string) {
   const addr = email.trim().toLowerCase()
   const list: string[] = []
   const qq = /^([1-9]\d{4,11})@(qq|vip\.qq|foxmail)\.com$/.exec(addr)
-  if (qq) list.push(`https://q1.qlogo.cn/g?b=qq&nk=${qq[1]}&s=100`)
-  list.push(`https://www.gravatar.com/avatar/${autoKey(addr)}?s=128&d=404`)
+  if (qq) list.push(`https://q1.qlogo.cn/g?b=qq&nk=${qq[1]}&s=640`)
+  list.push(`https://www.gravatar.com/avatar/${autoKey(addr)}?s=256&d=404`)
   return list
 }
 
@@ -79,7 +82,7 @@ export async function readAvatar(id: number, email: string) {
   try {
     return new Uint8Array(await fs.readFile(customFile(id)))
   } catch {}
-  const file = path.join(DIR, `auto-${autoKey(email)}`)
+  const file = path.join(DIR, `auto-v${AUTO_AVATAR_VERSION}-${autoKey(email)}`)
   const cached = await readFresh(file)
   if (cached?.fresh) return cached.buf
   const buf = await fetchAuto(email)
