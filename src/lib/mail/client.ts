@@ -35,7 +35,7 @@ export function imapClient(cfg: ConnectionConfig) {
     secure: cfg.imapSecure,
     auth: { user: cfg.username, pass: cfg.password },
     logger: false,
-    clientInfo: { name: "MailLM", version: "0.1.2" },
+    clientInfo: { name: "MailLM", version: "0.1.3" },
   })
 }
 
