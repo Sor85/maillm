@@ -7,6 +7,7 @@ import { channels, db, ready, type Channel } from "@/lib/db"
 import { errorText } from "@/lib/mail/client"
 import { CHANNEL_TYPES, channelDef, fieldActive, type ChannelType } from "./channel-types"
 import { defaultMarkdown, defaultText, jsonEscape, renderTemplate, type MailEvent } from "./event"
+import { lastInbound, type InboundRef } from "./sessions"
 
 export type ChannelConfig = Record<string, string>
 
@@ -199,6 +200,90 @@ async function sendOneBot(cfg: ChannelConfig, o: Outbound): Promise<SendResult> 
   return { detail: "已发送", platformMessageId: data?.message_id !== undefined ? String(data.message_id) : undefined }
 }
 
+// QQ 官方机器人：access_token 7200 秒有效，过期前 60 秒内重新获取会拿到新 token
+const QQ_API = "https://api.bot.qq.com"
+const qqTokens = ((globalThis as unknown as { __maillmQQTokens?: Map<string, { token: string; expires: number }> }).__maillmQQTokens ??= new Map())
+
+export class QQBotError extends SendError {
+  constructor(
+    message: string,
+    public code?: number,
+    retryable = false
+  ) {
+    super(message, retryable)
+  }
+}
+
+export async function qqToken(cfg: ChannelConfig, refresh = false) {
+  const cached = qqTokens.get(cfg.appId)
+  if (!refresh && cached && cached.expires > Date.now()) return cached.token
+  const r = parse<{ access_token?: string; expires_in?: string | number; code?: number; message?: string }>(
+    await postJson(`${QQ_API}/app/getAppAccessToken`, { appId: cfg.appId, clientSecret: cfg.appSecret })
+  )
+  if (!r.access_token) throw new QQBotError(`QQ 机器人鉴权失败：${r.message ?? "未返回 access_token"}`, r.code)
+  qqTokens.set(cfg.appId, { token: r.access_token, expires: Date.now() + (Number(r.expires_in) - 90) * 1000 })
+  return r.access_token
+}
+
+/** 调用开放平台接口；失败响应带 code / err_code，按它判断，401 时刷新一次 token 重试。 */
+export async function qqCall<T = unknown>(cfg: ChannelConfig, path: string, body?: unknown, retried = false): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${QQ_API}${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: { Authorization: `QQBot ${await qqToken(cfg, retried)}`, "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    })
+  } catch (e) {
+    if (e instanceof SendError) throw e
+    throw new SendError(`请求失败：${errorText((e as { cause?: unknown }).cause ?? e)}`)
+  }
+  if (res.status === 401 && !retried) return qqCall(cfg, path, body, true)
+  const text = await res.text()
+  const r = (text ? parse<Record<string, unknown>>(text) : {}) as { code?: number; err_code?: number; message?: string }
+  const code = r.err_code ?? r.code
+  if (!res.ok || (code !== undefined && code !== 0)) {
+    throw new QQBotError(`QQ 机器人：${r.message ?? `HTTP ${res.status}`}${code ? `（${code}）` : ""}`, code, res.status >= 500 || res.status === 429)
+  }
+  return r as T
+}
+
+/** 群消息不允许包含链接（40054010），发送前去掉。 */
+export function qqText(text: string, group: boolean) {
+  return clip(group ? text.replace(/\s*https?:\/\/\S+/g, "") : text, 2000)
+}
+
+export async function qqSend(cfg: ChannelConfig, type: string, openid: string, text: string, reply?: InboundRef) {
+  const group = type === "group"
+  const r = await qqCall<{ id?: string; ext_info?: { ref_idx?: string } }>(cfg, `/v2/${group ? "groups" : "users"}/${openid}/messages`, {
+    msg_type: 0,
+    content: qqText(text, group),
+    ...(reply ? { msg_id: reply.msgId, msg_seq: ++reply.seq } : {}),
+  })
+  // 用户引用通知回复时，事件中带的是被引用消息的 ref_idx
+  return r.ext_info?.ref_idx ?? r.id
+}
+
+// 被动回复：用户消息 60 分钟内有效，单聊每条最多回复 4 次，群聊 5 次
+const QQ_REPLY_WINDOW = 60 * 60_000
+
+async function sendQQBot(channelId: number, cfg: ChannelConfig, o: Outbound): Promise<SendResult> {
+  if (!cfg.targetId) throw new SendError("尚未绑定通知目标：在 QQ 中向机器人发送「/bind 绑定口令」", false)
+  const type = cfg.targetType === "group" ? "group" : "user"
+  try {
+    return { detail: "已发送", platformMessageId: await qqSend(cfg, type, cfg.targetId, o.text) }
+  } catch (e) {
+    // 40034xxx 为主动消息权限或额度不足，借最近一条用户消息改用被动回复
+    if (!(e instanceof QQBotError) || !String(e.code ?? "").startsWith("40034")) throw e
+    const ref = lastInbound(channelId, `${type}:${cfg.targetId}`)
+    if (!ref || Date.now() - ref.at > QQ_REPLY_WINDOW || ref.seq >= (type === "group" ? 5 : 4)) {
+      throw new QQBotError(`${e.message}。主动消息被拒绝，且 60 分钟内没有可回复的消息；在 QQ 中给机器人发一条消息后可借被动回复送达`, e.code)
+    }
+    return { detail: "主动消息被拒绝，已作为被动回复发送", platformMessageId: await qqSend(cfg, type, cfg.targetId, o.text, ref) }
+  }
+}
+
 async function sendWebhook(cfg: ChannelConfig, o: Outbound): Promise<SendResult> {
   const tpl = cfg.body?.trim()
   let body: string
@@ -335,6 +420,8 @@ export async function sendOnce(c: Channel, o: Outbound): Promise<SendResult> {
   switch (c.type as ChannelType) {
     case "telegram":
       return sendTelegram(cfg, o, c.interactive)
+    case "qqbot":
+      return sendQQBot(c.id, cfg, o)
     case "onebot":
       return sendOneBot(cfg, o)
     case "webhook":

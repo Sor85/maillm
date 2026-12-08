@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input"
 
 const GLYPHS: Record<string, typeof IconWebhook> = {
   telegram: IconBrandTelegram,
+  qqbot: IconBrandQq,
   onebot: IconBrandQq,
   webhook: IconWebhook,
   dify: IconRobot,

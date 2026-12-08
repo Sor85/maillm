@@ -1,13 +1,14 @@
 import "server-only"
 
 import crypto from "node:crypto"
-import { and, desc, eq } from "drizzle-orm"
+import { desc, eq } from "drizzle-orm"
 import { accounts, channels, db, messages, ready, type Channel } from "@/lib/db"
 import { errorText } from "@/lib/mail/client"
 import { chat, quickAction, type BotReply } from "./bot"
 import { allowedIds, clip, deliver, onebotCall, onebotSegments, outboundOf, readConfig, SendError, telegramCall, type ChannelConfig } from "./channels"
 import { buildEvent, type MailEvent } from "./event"
 import { recordRun } from "./engine"
+import { runQQBot } from "./qqbot"
 import { notifiedMessage, rememberNotification } from "./sessions"
 
 // ---- Telegram：长轮询接收消息，无需公网地址 ----
@@ -97,17 +98,26 @@ async function poll(channel: Channel, abort: AbortSignal) {
   }
 }
 
-/** 按当前通道配置启停 Telegram 轮询：新增、删除、配置变化后都调用一次。 */
+/** QQ 官方机器人只按凭据重连，绑定写回配置时不必断开网关。 */
+function signatureOf(c: Channel) {
+  if (c.type !== "qqbot") return c.config
+  const cfg = readConfig(c)
+  return `${cfg.appId}:${cfg.appSecret}`
+}
+
+/**
+ * 按当前通道配置启停接收消息的连接：新增、删除、配置变化后都调用一次。
+ * Telegram 开启交互才轮询；QQ 官方机器人发消息也要求网关在线，且绑定依赖收消息，启用即连接。
+ */
 export async function syncBots() {
   await ready()
-  const list = await db
-    .select()
-    .from(channels)
-    .where(and(eq(channels.type, "telegram"), eq(channels.enabled, true), eq(channels.interactive, true)))
+  const list = (await db.select().from(channels).where(eq(channels.enabled, true))).filter(
+    (c) => (c.type === "telegram" && c.interactive) || c.type === "qqbot"
+  )
   const wanted = new Map(list.map((c) => [c.id, c]))
   for (const [id, p] of pollers) {
     const c = wanted.get(id)
-    if (!c || c.config !== p.signature) {
+    if (!c || signatureOf(c) !== p.signature) {
       p.abort.abort()
       pollers.delete(id)
     }
@@ -115,8 +125,8 @@ export async function syncBots() {
   for (const c of list) {
     if (pollers.has(c.id)) continue
     const abort = new AbortController()
-    pollers.set(c.id, { signature: c.config, abort })
-    void poll(c, abort.signal)
+    pollers.set(c.id, { signature: signatureOf(c), abort })
+    void (c.type === "qqbot" ? runQQBot(c, abort.signal) : poll(c, abort.signal))
   }
 }
 

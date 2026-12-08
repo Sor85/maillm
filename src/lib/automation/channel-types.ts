@@ -3,7 +3,7 @@
  * secret 字段加密存储后不再返回前端，编辑时留空表示保持原值。
  */
 
-export type ChannelType = "webhook" | "dify" | "coze" | "telegram" | "onebot" | "wecom" | "dingtalk" | "feishu" | "bark" | "ntfy"
+export type ChannelType = "webhook" | "dify" | "coze" | "telegram" | "qqbot" | "onebot" | "wecom" | "dingtalk" | "feishu" | "bark" | "ntfy"
 
 export type ChannelGroup = "push" | "ai" | "bot"
 
@@ -49,6 +49,30 @@ export const CHANNEL_TYPES: ChannelTypeDef[] = [
       { key: "chatId", label: "接收通知的 Chat ID", required: true, placeholder: "123456789 或 -100…", hint: "私聊填用户 ID，群组填群 ID；交互仅响应此 Chat ID 与下方允许的 ID" },
       { key: "allowedChats", label: "额外允许交互的 Chat ID", placeholder: "多个用英文逗号分隔，可留空" },
       { key: "apiBase", label: "API 地址", placeholder: "https://api.telegram.org", hint: "使用反向代理时填写" },
+    ],
+  },
+  {
+    type: "qqbot",
+    label: "QQ 官方机器人",
+    group: "bot",
+    description: "通过 QQ 开放平台的官方机器人推送通知，以 WebSocket 接收消息，无需公网地址；开启交互后可在单聊或群聊 @ 机器人查询邮件。",
+    interactive: true,
+    defaults: { targetType: "user" },
+    fields: [
+      { key: "appId", label: "AppID", required: true, hint: "QQ 开放平台 q.qq.com 中机器人的「开发设置」" },
+      { key: "appSecret", label: "AppSecret", secret: true, required: true },
+      { key: "bindCode", label: "绑定口令", required: true, placeholder: "例如 mail-8f3k2", hint: "在 QQ 中向机器人发送「/bind 口令」，把该单聊或群设为通知目标，并允许发送者交互" },
+      {
+        key: "targetType",
+        label: "通知目标类型",
+        kind: "select",
+        options: [
+          { value: "user", label: "单聊" },
+          { value: "group", label: "群聊" },
+        ],
+      },
+      { key: "targetId", label: "通知目标 openid", placeholder: "绑定后自动填写", hint: "QQ 号与群号无法直接使用，平台只在收到消息时提供 openid" },
+      { key: "allowedUsers", label: "允许交互的 openid", placeholder: "绑定后自动添加，多个用英文逗号分隔" },
     ],
   },
   {

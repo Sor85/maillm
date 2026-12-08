@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { IconArrowLeft, IconCheck, IconCopy, IconEye, IconEyeOff, IconLoader2, IconPlugConnected } from "@tabler/icons-react"
 import { cn } from "cn"
 import { api } from "@/lib/fetcher"
-import { CHANNEL_GROUPS, CHANNEL_TYPES, channelDef, fieldActive, type ChannelField, type ChannelGroup, type ChannelTypeDef } from "@/lib/automation/channel-types"
+import { CHANNEL_GROUPS, CHANNEL_TYPES, channelDef, fieldActive, type ChannelField, type ChannelGroup, type ChannelType, type ChannelTypeDef } from "@/lib/automation/channel-types"
 import type { ChannelView } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -37,11 +37,19 @@ const WEBHOOK_PRESETS: { label: string; body: string; hint: string }[] = [
   },
 ]
 
+const INTERACTIVE_HINTS: Partial<Record<ChannelType, string>> = {
+  telegram: "MailLM 以长轮询接收消息，无需公网地址。可在对话中查询、追问邮件，起草的回复确认后才会发送。",
+  qqbot: "网关在通道启用时始终连接，用于绑定与补发通知；开启后绑定的用户可在单聊或群聊 @ 机器人查询、追问邮件，起草的回复确认后才会发送。",
+  onebot: "在 OneBot 实现中添加 HTTP 上报（HTTP POST / HTTP Client），地址填下方回调地址，并配置 Access Token 或上报签名密钥。",
+}
+
 type Values = Record<string, string>
 
 function initialValues(def: ChannelTypeDef | undefined, channel: ChannelView | null): Values {
   const v: Values = { ...def?.defaults }
   for (const f of def?.fields ?? []) if (!f.secret) v[f.key] = channel?.config[f.key] ?? def?.defaults?.[f.key] ?? ""
+  // 新建 QQ 官方机器人时预填随机绑定口令
+  if (!channel && def?.type === "qqbot") v.bindCode = `mail-${Math.random().toString(36).slice(2, 8)}`
   return v
 }
 
@@ -230,9 +238,7 @@ export function ChannelDialog({
                         <span className="flex-1">
                           <span className="block text-[13px] font-medium">作为 bot 交互</span>
                           <span className="block text-[12px] leading-[18px] text-muted-foreground">
-                            {def.type === "telegram"
-                              ? "MailLM 以长轮询接收消息，无需公网地址。可在对话中查询、追问邮件，起草的回复确认后才会发送。"
-                              : "在 OneBot 实现中添加 HTTP 上报（HTTP POST / HTTP Client），地址填下方回调地址，并配置 Access Token 或上报签名密钥。"}
+                            {INTERACTIVE_HINTS[def.type]}
                           </span>
                         </span>
                         <Switch checked={interactive} onCheckedChange={setInteractive} />

@@ -31,6 +31,7 @@ const NOTIFY_LIMIT = 500
 const g = globalThis as unknown as {
   __maillmBotSessions?: Map<string, Session>
   __maillmNotifications?: Map<string, number>
+  __maillmInbound?: Map<string, InboundRef>
 }
 const sessions = (g.__maillmBotSessions ??= new Map())
 const notifications = (g.__maillmNotifications ??= new Map())
@@ -73,4 +74,22 @@ export function rememberNotification(channelId: number, platformMessageId: strin
 export function notifiedMessage(channelId: number, platformMessageId: string | number | undefined) {
   if (platformMessageId === undefined) return null
   return notifications.get(`${channelId}:${platformMessageId}`) ?? null
+}
+
+/** 平台要求被动回复携带的最近一条用户消息，主动推送被拒绝时借它补发。 */
+export interface InboundRef {
+  msgId: string
+  at: number
+  /** 已用的 msg_seq，同一条消息的多次回复需递增 */
+  seq: number
+}
+
+const inbound = (g.__maillmInbound ??= new Map())
+
+export function rememberInbound(channelId: number, target: string, msgId: string) {
+  inbound.set(`${channelId}:${target}`, { msgId, at: Date.now(), seq: 0 })
+}
+
+export function lastInbound(channelId: number, target: string) {
+  return inbound.get(`${channelId}:${target}`) ?? null
 }
