@@ -70,7 +70,7 @@ function AccountCard({
   const color = `var(--series-${(a.color % 8) + 1})`
   const busy = syncing || a.syncing
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative overflow-hidden">
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="panel relative flex flex-col overflow-hidden">
       <div className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
       <div className="flex items-start gap-3 p-4 pt-5">
         <AccountAvatar name={a.name} email={a.email} provider={a.provider} src={a.avatar} size={40} />
@@ -118,7 +118,7 @@ function AccountCard({
         </div>
       </div>
 
-      <div className={cn("flex items-center gap-2 border-t px-4 py-2.5 text-[11.5px]", a.lastError ? "bg-destructive/5" : "bg-muted/30")}>
+      <div className={cn("mt-auto flex items-center gap-2 border-t px-4 py-2.5 text-[11.5px]", a.lastError ? "bg-destructive/5" : "bg-muted/30")}>
         {a.lastError ? (
           <>
             <IconAlertTriangle className="size-3.5 shrink-0 text-destructive" />
