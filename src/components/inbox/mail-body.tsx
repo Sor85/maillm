@@ -74,21 +74,33 @@ export function MailBody({
     const frame = ref.current
     if (!frame) return
     let ro: ResizeObserver | undefined
+    let raf = 0
     const measure = () => {
       const d = frame.contentDocument
       if (!d?.documentElement) return
       setHeight(Math.max(120, d.documentElement.scrollHeight))
     }
-    const onLoad = () => {
-      measure()
+    // load 要等远程图片全部加载完才触发，期间会以默认高度显示带滚动条的半截正文；
+    // 文档解析完（readyState 离开 loading）就先量一次并开始监听，图片加载后的高度变化交给 ResizeObserver
+    const attach = () => {
       const d = frame.contentDocument
-      if (d?.body) {
-        ro = new ResizeObserver(measure)
-        ro.observe(d.body)
-      }
+      if (ro || !d?.body || d.URL !== "about:srcdoc" || d.readyState === "loading") return !!ro
+      measure()
+      ro = new ResizeObserver(measure)
+      ro.observe(d.body)
+      return true
+    }
+    const poll = () => {
+      if (!attach()) raf = requestAnimationFrame(poll)
+    }
+    poll()
+    const onLoad = () => {
+      attach()
+      measure()
     }
     frame.addEventListener("load", onLoad)
     return () => {
+      cancelAnimationFrame(raf)
       frame.removeEventListener("load", onLoad)
       ro?.disconnect()
     }
@@ -144,6 +156,7 @@ export function MailBody({
         </div>
       )}
       <iframe
+        key={doc}
         ref={ref}
         title="邮件正文"
         srcDoc={doc}
