@@ -17,13 +17,14 @@ import {
   IconRefresh,
   IconSpeakerphone,
   IconSunrise,
+  IconTrendingUp,
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
 import { useLocalHour } from "@/hooks/use-client"
 import { useAccounts, useCategories, useDigest, useStats, type DashboardStats, type Digest } from "@/hooks/use-data"
-import { AISpark, CategoryDot, Ring } from "@/components/mail/indicators"
+import { AISpark, CategoryDot, Ring, Sparkline } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Button } from "@/components/ui/button"
@@ -85,7 +86,7 @@ const MOOD: Record<Digest["mood"], { label: string; color: string; value: number
 
 const WINDOWS = [24, 48, 168]
 
-function DigestCard({ stats }: { stats?: DashboardStats }) {
+function DigestCard() {
   const categories = useCategories()
   const { data, isLoading, mutate } = useDigest()
   const digest = data?.digest
@@ -178,15 +179,7 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
             </div>
           )}
         </div>
-        <div className="min-w-0">
-          <p className="mb-2 text-[11.5px] font-medium tracking-wide text-muted-foreground">简报统计</p>
-          <div className="grid grid-cols-2 gap-2">
-            <MiniStat label="分析邮件" value={digest?.messageCount ?? "—"} />
-            <MiniStat label="可忽略" value={digest?.skippable ?? "—"} hint="广告与无需处理的通知" />
-            <MiniStat label="重点邮件" value={digest?.highlights.length ?? "—"} />
-            <MiniStat label="AI 已分析" value={stats ? `${stats.totals.analyzed}/${stats.totals.total}` : "—"} />
-          </div>
-        </div>
+        <DigestBreakdown digest={busy ? undefined : digest} />
       </div>
 
       <div className="relative flex items-center gap-2 border-t border-border/70 bg-background/40 px-6 py-3">
@@ -221,19 +214,98 @@ function DigestCard({ stats }: { stats?: DashboardStats }) {
   )
 }
 
-function MiniStat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+/** 华夫格：10×5 共 50 格，每格代表 2%，按构成顺序着色；无数据时全部为底色。 */
+function Waffle({ parts, total }: { parts: { label: string; value: number; color: string }[]; total: number }) {
+  const cells: (string | null)[] = []
+  if (total) {
+    let acc = 0
+    for (const p of parts) {
+      const next = Math.round(((acc + p.value) / total) * 50)
+      for (let i = Math.round((acc / total) * 50); i < next; i++) cells.push(p.color)
+      acc += p.value
+    }
+  }
+  while (cells.length < 50) cells.push(null)
   return (
-    <div className="rounded-xl bg-background/60 px-3 py-2 ring-1 ring-border/70" title={hint}>
-      <div className="text-[18px] leading-7 font-semibold tabular-nums">{value}</div>
-      <div className="text-[11.5px] text-muted-foreground">{label}</div>
+    <div className="my-4 grid grid-cols-10 gap-1" aria-hidden>
+      {cells.map((c, i) => (
+        <motion.span
+          key={i}
+          className="aspect-square rounded-[4px]"
+          style={{ background: c ?? "color-mix(in oklab, var(--foreground) 8%, transparent)" }}
+          initial={{ opacity: 0, scale: 0.5 }}
+          animate={{ opacity: c === "var(--series-other)" ? 0.5 : 1, scale: 1 }}
+          transition={{ delay: 0.008 * i, duration: 0.25 }}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** 简报构成：分析的邮件按「重点 / 待浏览 / 可忽略」拆成一条堆叠条，下方图例给出具体数量。 */
+function DigestBreakdown({ digest }: { digest?: Digest | null }) {
+  const total = digest?.messageCount ?? 0
+  const focus = digest?.highlights.length ?? 0
+  const skip = Math.min(digest?.skippable ?? 0, Math.max(0, total - focus))
+  const rest = Math.max(0, total - focus - skip)
+  const parts = [
+    { label: "重点", value: focus, color: "var(--status-critical)" },
+    { label: "待浏览", value: rest, color: "var(--series-1)" },
+    { label: "可忽略", value: skip, color: "var(--series-other)" },
+  ]
+  return (
+    <div className="flex min-w-0 flex-col">
+      <p className="mb-2 text-[11.5px] font-medium tracking-wide text-muted-foreground">简报构成</p>
+      <div className="flex flex-1 flex-col rounded-xl bg-background/60 p-4 ring-1 ring-border/70">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-[30px] leading-9 font-semibold tracking-tight tabular-nums">{digest ? total : "—"}</span>
+          <span className="text-[12px] text-muted-foreground">封邮件已汇总</span>
+        </div>
+        <Waffle parts={parts} total={total} />
+        <ul className="mt-auto space-y-2">
+          {parts.map((p) => (
+            <li key={p.label} className="flex items-center gap-2 text-[12.5px]">
+              <span className="size-2 rounded-full" style={{ background: p.color }} />
+              <span className="flex-1 text-muted-foreground">{p.label}</span>
+              <span className="font-medium tabular-nums">{digest ? p.value : "—"}</span>
+              <span className="w-9 text-right text-[11.5px] text-muted-foreground tabular-nums">{total ? `${Math.round((p.value / total) * 100)}%` : ""}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   )
 }
 
 /* ---------------- KPI ---------------- */
 
+/** 十格刻度条：按比例点亮，用于「占比」类指标。 */
+function Segments({ value, color }: { value: number; color: string }) {
+  const lit = value > 0 ? Math.max(1, Math.round(value * 10)) : 0
+  return (
+    <span className="flex h-7 items-end gap-[3px]" aria-hidden>
+      {Array.from({ length: 10 }, (_, i) => (
+        <motion.span
+          key={i}
+          className="w-[5px] rounded-full"
+          initial={{ height: 4 }}
+          animate={{ height: i < lit ? 12 + i * 1.6 : 6 }}
+          transition={{ type: "spring", stiffness: 260, damping: 24, delay: 0.02 * i }}
+          style={{ background: i < lit ? color : "color-mix(in oklab, var(--foreground) 10%, transparent)" }}
+        />
+      ))}
+    </span>
+  )
+}
+
 function KpiColumn({ stats }: { stats?: DashboardStats }) {
   const t = stats?.totals
+  // 近 7 天每日收信（合并所有邮箱）
+  const week = React.useMemo(() => {
+    const days = stats?.days.slice(-7) ?? []
+    return days.map((day) => (stats?.daily ?? []).filter((d) => d.day === day).reduce((s, d) => s + d.n, 0))
+  }, [stats])
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0)
   const items = [
     {
       href: "/inbox?unread=1",
@@ -241,8 +313,12 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
       label: "未读",
       value: t?.unread,
       color: "var(--series-1)",
-      ring: t && t.total ? t.unread / t.total : 0,
       sub: t ? `共 ${t.total} 封` : "",
+      visual: t ? (
+        <Ring value={t.total ? t.unread / t.total : 0} size={46} stroke={5} color="var(--series-1)">
+          <span className="text-[10.5px] font-semibold tabular-nums">{pct(t.unread, t.total)}%</span>
+        </Ring>
+      ) : null,
     },
     {
       href: "/inbox",
@@ -250,7 +326,8 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
       label: "今日新邮件",
       value: t?.today,
       color: "var(--series-3)",
-      sub: "按本地时间",
+      sub: `近 7 天 ${week.reduce((s, n) => s + n, 0)} 封`,
+      visual: stats ? <Sparkline values={week} color="var(--series-3)" width={74} height={30} /> : null,
     },
     {
       href: "/inbox?important=1",
@@ -258,7 +335,8 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
       label: "重要未读",
       value: t?.important,
       color: "var(--status-critical)",
-      sub: "重要度 ≥ 4",
+      sub: t ? `占未读 ${pct(t.important, t.unread)}% · 重要度 ≥ 4` : "",
+      visual: t ? <Segments value={t.unread ? t.important / t.unread : 0} color="var(--status-critical)" /> : null,
     },
     {
       href: "/subscriptions",
@@ -267,6 +345,7 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
       value: t?.ads,
       color: "var(--series-2)",
       sub: t ? `${t.unsubscribable} 个发件方可退订` : "",
+      visual: t ? <Segments value={t.total ? t.ads / t.total : 0} color="var(--series-2)" /> : null,
     },
   ]
   return (
@@ -275,27 +354,26 @@ function KpiColumn({ stats }: { stats?: DashboardStats }) {
         const Icon = it.icon
         return (
           <Tile key={it.label} delay={0.04 * (i + 1)} className="flex p-0">
-            <Link href={it.href} className="group flex flex-1 items-center gap-3.5 px-4 py-3.5">
-              <span
-                className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-                style={{ color: it.color, background: `color-mix(in oklab, ${it.color} 13%, transparent)` }}
-              >
-                <Icon className="size-5" stroke={1.8} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[12px] text-muted-foreground">{it.label}</span>
-                <span className="block text-[22px] leading-7 font-semibold tabular-nums">
-                  {it.value ?? <Skeleton className="mt-1 h-6 w-10" />}
+            <Link href={it.href} className="group flex flex-1 flex-col justify-between gap-3 px-4 py-3.5">
+              <span className="flex items-center gap-2">
+                <span
+                  className="flex size-7 shrink-0 items-center justify-center rounded-lg"
+                  style={{ color: it.color, background: `color-mix(in oklab, ${it.color} 13%, transparent)` }}
+                >
+                  <Icon className="size-4" stroke={1.9} />
                 </span>
+                <span className="flex-1 text-[12.5px] text-muted-foreground">{it.label}</span>
+                <IconArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
               </span>
-              <span className="hidden text-right text-[11px] text-muted-foreground sm:block">
-                {it.ring !== undefined && t ? (
-                  <Ring value={it.ring} size={36} stroke={4} color={it.color} />
-                ) : (
-                  it.sub
-                )}
+              <span className="flex items-end gap-3">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[26px] leading-8 font-semibold tracking-tight tabular-nums">
+                    {it.value ?? <Skeleton className="mb-1 h-7 w-14" />}
+                  </span>
+                  <span className="block truncate text-[11.5px] text-muted-foreground">{it.sub}</span>
+                </span>
+                <span className="hidden shrink-0 sm:block">{it.visual}</span>
               </span>
-              <IconArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
             </Link>
           </Tile>
         )
@@ -458,7 +536,7 @@ function TopSenders({ stats }: { stats?: DashboardStats }) {
   const max = Math.max(1, ...(stats?.topSenders.map((s) => s.n) ?? [1]))
   return (
     <Tile delay={0.2} className="col-span-full sm:col-span-1 lg:col-span-full">
-      <TileTitle icon={<IconArrowUpRight />}>30 天高频来源</TileTitle>
+      <TileTitle icon={<IconTrendingUp />}>30 天高频来源</TileTitle>
       {stats ? (
         stats.topSenders.length ? (
           <ul className="grid gap-x-6 gap-y-2.5 lg:grid-cols-3">
@@ -567,8 +645,8 @@ export function DashboardView() {
         icon={<IconLayoutDashboard className="size-[18px]" stroke={1.75} />}
       />
       <ScrollArea className="min-h-0 flex-1">
-        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-3 px-5 pb-5 sm:grid-cols-2 lg:grid-cols-3">
-        <DigestCard stats={stats} />
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-3 px-6 pb-6 sm:grid-cols-2 lg:grid-cols-3">
+        <DigestCard />
         <KpiColumn stats={stats} />
         <VolumeChart stats={stats} />
         <CategoryDonut stats={stats} />

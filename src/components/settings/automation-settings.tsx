@@ -3,7 +3,7 @@
 import * as React from "react"
 import { toast } from "sonner"
 import { mutate } from "swr"
-import { IconAlertTriangle, IconCheck, IconCircleCheck, IconCircleX, IconLoader2, IconMessageChatbot, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react"
+import { IconAlertTriangle, IconCheck, IconCircleCheck, IconCircleX, IconHistory, IconLoader2, IconMessageChatbot, IconPencil, IconPlus, IconTrash } from "@tabler/icons-react"
 import { cn } from "cn"
 import { api } from "@/lib/fetcher"
 import { ago } from "@/lib/format"
@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Switch } from "@/components/ui/switch"
-import { ChannelGlyph } from "./automation-parts"
+import { AutomationFlow, ChannelGlyph } from "./automation-parts"
 import { ChannelDialog } from "./channel-dialog"
 import { RuleDialog } from "./rule-dialog"
 import { Section } from "./settings-section"
@@ -130,6 +130,11 @@ export function AutomationSettings() {
 
   return (
     <div className="text-[13px] leading-5">
+      <AutomationFlow
+        rules={rules.length}
+        enabledRules={rules.filter((r) => r.enabled).length}
+        channelTypes={channels.filter((c) => c.enabled).map((c) => c.type)}
+      />
       <Section title="通道" description="消息推送、AI 平台与双向 bot。规则命中后发送到通道；Telegram 与 QQ 通道开启交互后，可在对话中查询和回复邮件。">
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {channels.map((ch) => {
@@ -328,7 +333,10 @@ function RunLog() {
           ))}
         </ul>
       ) : (
-        <p className="text-[12px] text-muted-foreground">暂无记录。</p>
+        <div className="flex h-[88px] flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed text-[12px] text-muted-foreground">
+          <IconHistory className="size-5 opacity-60" stroke={1.6} />
+          规则命中或测试通道后在此显示发送结果
+        </div>
       )}
     </Section>
   )

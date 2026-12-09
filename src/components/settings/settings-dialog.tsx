@@ -151,11 +151,18 @@ export function SettingsDialog() {
   const { tab, add } = useSettingsModal()
   const [shown, setShown] = React.useState(tab)
   if (tab && tab !== shown) setShown(tab)
+  const content = React.useRef<HTMLDivElement>(null)
 
   return (
     <Dialog open={!!tab} onOpenChange={(open) => !open && closeSettings()}>
       <DialogContent
+        ref={content}
         showCloseButton={false}
+        // 打开时把焦点放在窗口本身而不是第一个按钮（右上角关闭），避免关闭按钮一打开就带焦点环；Tab 键仍从窗口内开始
+        onOpenAutoFocus={(e) => {
+          e.preventDefault()
+          content.current?.focus()
+        }}
         // 点击右下角通知（关闭、操作按钮）不算点到窗口外
         onInteractOutside={(e) => {
           if ((e.target as Element | null)?.closest?.("[data-sonner-toaster]")) e.preventDefault()

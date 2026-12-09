@@ -16,7 +16,7 @@ const FEATURES = [
 ]
 
 /** 汇聚示意图：左侧多个邮箱的信件沿曲线流入中央 AI 节点，再分流为摘要、分类、退订三类结果。 */
-function FlowIllustration() {
+export function FlowIllustration() {
   const inputs = MAIL_PRESETS.slice(0, 5)
   const outputs = [
     { label: "摘要", color: "var(--series-1)" },
