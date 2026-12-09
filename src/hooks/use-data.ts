@@ -151,6 +151,7 @@ export interface AIPublicSettings {
   autoAnalyze: boolean
   agentVision: boolean
   language: string
+  translateLanguage: string
   hasApiKey: boolean
   apiKeySource: "stored" | "env" | "none"
   configured: boolean

@@ -19,6 +19,8 @@ export interface AISettings {
   /** 退订 Agent 是否把页面截图发给模型（需要模型支持图片输入） */
   agentVision: boolean
   language: string
+  /** 邮件翻译的目标语言 */
+  translateLanguage: string
 }
 
 const ENV_PROVIDER = (process.env.AI_PROVIDER as AIProvider | undefined) ?? "openai-compatible"
@@ -32,6 +34,7 @@ export const DEFAULT_AI: AISettings = {
   autoAnalyze: true,
   agentVision: false,
   language: "简体中文",
+  translateLanguage: "简体中文",
 }
 
 export async function getSetting<T>(key: string): Promise<T | undefined> {

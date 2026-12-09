@@ -337,6 +337,20 @@ export function AISettingsForm({ actionsSlot }: { actionsSlot?: HTMLElement | nu
             </label>
             <Input id="ai-lang" value={v.language} onChange={(e) => set("language", e.target.value)} placeholder="简体中文" className="w-40 shrink-0 bg-card" />
           </div>
+          <div className="flex items-center gap-3 rounded-xl bg-muted/40 p-3 ring-1 ring-border/60 sm:col-span-2">
+            <IconLanguage className="mt-0.5 size-5 shrink-0 self-start text-muted-foreground" stroke={1.8} />
+            <label htmlFor="ai-translate-lang" className="min-w-0 flex-1">
+              <span className="block text-[13px] font-medium">翻译目标语言</span>
+              <span className="block text-[12px] text-muted-foreground">邮件详情中「翻译」使用的语言，可填写任意语言名称</span>
+            </label>
+            <Input
+              id="ai-translate-lang"
+              value={v.translateLanguage}
+              onChange={(e) => set("translateLanguage", e.target.value)}
+              placeholder="简体中文"
+              className="w-40 shrink-0 bg-card"
+            />
+          </div>
         </div>
       </Section>
     </div>

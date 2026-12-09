@@ -16,6 +16,7 @@ import {
   IconClock,
   IconFlag,
   IconFlagFilled,
+  IconLanguage,
   IconMail,
   IconMailOff,
   IconMailOpened,
@@ -44,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { MailBody } from "./mail-body"
 import { ReplyComposer } from "./reply-composer"
+import { TranslationBar, useMailTranslation } from "./mail-translation"
 import { openSettings } from "@/hooks/use-settings-modal"
 
 const SOURCE_ICON: Record<SenderType, typeof IconUser> = {
@@ -314,6 +316,7 @@ export function MessageDetailPane({
 }) {
   const { data: m, isLoading, mutate } = useMessage(id)
   const [sheet, setSheet] = React.useState<UnsubscribeTarget | null>(null)
+  const translation = useMailTranslation(id)
 
   async function patch(change: { seen?: boolean; flagged?: boolean }) {
     if (!m) return
@@ -327,6 +330,7 @@ export function MessageDetailPane({
     if (!m || e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, [contenteditable=true], [role=dialog]")) return
     if (e.key === "u") void patch({ seen: !m.seen })
     else if (e.key === "s") void patch({ flagged: !m.flagged })
+    else if (e.key === "t") translation.toggle()
     else if (e.key === "r") {
       e.preventDefault()
       setReplyOpen(true)
@@ -371,6 +375,9 @@ export function MessageDetailPane({
               <span className="truncate">{m.account.email}</span>
             </span>
           )}
+          <ToolButton label={translation.shown ? "显示原文 (T)" : "翻译 (T)"} onClick={translation.toggle} active={translation.shown}>
+            <IconLanguage />
+          </ToolButton>
           <ToolButton label={m.seen ? "标为未读 (U)" : "标为已读 (U)"} onClick={() => patch({ seen: !m.seen })}>
             {m.seen ? <IconMail /> : <IconMailOpened />}
           </ToolButton>
@@ -416,6 +423,8 @@ export function MessageDetailPane({
             text={m.text ?? m.snippet}
             sender={m.fromAddress}
             policy={m.remoteImages}
+            onDocument={translation.attach}
+            banner={<TranslationBar t={translation} />}
             onTrust={async (entry) => {
               try {
                 await api("/api/settings/mail", { method: "PUT", json: { trust: entry } })

@@ -29,7 +29,9 @@ function linkify(s: string) {
 }
 
 function buildDoc(html: string | null, text: string | null, allowRemote: boolean) {
-  const body = html ?? `<div class="plain">${linkify(escapeHtml(text ?? ""))}</div>`
+  // 纯文本按空行分段，翻译时逐段切分、逐段显示
+  const paragraphs = (text ?? "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+|\n+$/g, "")).filter(Boolean)
+  const body = html ?? `<div class="plain">${paragraphs.map((p) => `<p>${linkify(escapeHtml(p))}</p>`).join("")}</div>`
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${allowRemote ? OPEN_CSP : BLOCKED_CSP}">
 <base target="_blank">
@@ -39,6 +41,8 @@ function buildDoc(html: string | null, text: string | null, allowRemote: boolean
   img{max-width:100%;height:auto;}
   table{max-width:100%!important;}
   .plain{white-space:pre-wrap;}
+  .plain p{margin:0;}
+  .plain p+p{margin-top:1.6em;}
   a{color:#4f46e5;}
   blockquote{margin:0 0 0 .5em;padding-left:.8em;border-left:3px solid #e5e7eb;color:#57606a;}
 </style></head><body>${body}</body></html>`
@@ -46,7 +50,8 @@ function buildDoc(html: string | null, text: string | null, allowRemote: boolean
 
 /**
  * 邮件正文沙箱：禁止脚本，按设置中的远程图片策略决定是否拦截远程资源（追踪像素），高度随内容自适应。
- * 切换邮件时由父组件按 key 重新挂载。
+ * 切换邮件时由父组件按 key 重新挂载。文档解析完成后通过 onDocument 交给父组件（翻译在其中原地替换文字），
+ * 显示远程图片会重建文档，届时再次回调。
  */
 export function MailBody({
   html,
@@ -54,6 +59,8 @@ export function MailBody({
   sender,
   policy,
   onTrust,
+  onDocument,
+  banner,
 }: {
   html: string | null
   text: string | null
@@ -61,6 +68,9 @@ export function MailBody({
   policy: MessageDetail["remoteImages"]
   /** 把地址或域名加入可信名单，成功返回 true */
   onTrust: (entry: string) => Promise<boolean>
+  onDocument?: (doc: Document) => void
+  /** 显示在正文顶部的状态条，例如翻译进度 */
+  banner?: React.ReactNode
 }) {
   const ref = React.useRef<HTMLIFrameElement>(null)
   const [shown, setShown] = React.useState(false)
@@ -69,6 +79,7 @@ export function MailBody({
   const [height, setHeight] = React.useState(240)
   const remoteCount = React.useMemo(() => (html ? (html.match(/<img[^>]+src=["']?https?:/gi) ?? []).length : 0), [html])
   const doc = React.useMemo(() => buildDoc(html, text, allowRemote), [html, text, allowRemote])
+  const documentReady = React.useEffectEvent((d: Document) => onDocument?.(d))
 
   React.useEffect(() => {
     const frame = ref.current
@@ -85,6 +96,7 @@ export function MailBody({
     const attach = () => {
       const d = frame.contentDocument
       if (ro || !d?.body || d.URL !== "about:srcdoc" || d.readyState === "loading") return !!ro
+      documentReady(d)
       measure()
       ro = new ResizeObserver(measure)
       ro.observe(d.body)
@@ -108,6 +120,7 @@ export function MailBody({
 
   return (
     <div className="overflow-hidden rounded-xl bg-white ring-1 ring-border">
+      {banner}
       {remoteCount > 0 && !allowRemote && (
         <div className="flex items-center gap-2 border-b border-black/5 bg-amber-50 px-4 py-2 text-[12px] text-amber-900">
           <IconPhotoOff className="size-4 shrink-0" stroke={1.8} />

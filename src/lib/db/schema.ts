@@ -110,6 +110,10 @@ export const messages = sqliteTable(
     doneAt: integer("done_at", { mode: "timestamp_ms" }),
     /** 「稍后」推迟到的时间，到点后回到待处理 */
     snoozeUntil: integer("snooze_until", { mode: "timestamp_ms" }),
+    /** AI 译文缓存（JSON：目标语言与原文分段的哈希 + 逐段译文），用户手动触发翻译后写入，避免重复消耗 token */
+    translation: text("translation"),
+    /** 译文对应的目标语言；与当前设置不一致时提示重新翻译 */
+    translationLang: text("translation_lang"),
     /**
      * 自动化规则处理状态：增量同步新到的邮件为 pending，处理后为 done。
      * 首次同步与 UIDVALIDITY 变化后的全量拉取不写 pending（null），历史邮件不触发规则。

@@ -24,6 +24,8 @@ export const GET = handle(async (_req: Request, ctx: RouteContext<"/api/messages
   const senderCount = await db.$count(messages, eq(messages.fromAddress, m.fromAddress))
   return json({
     ...m,
+    // 译文缓存只在翻译接口内使用，不随详情下发
+    translation: undefined,
     // 推迟已到期的视为未推迟
     snoozeUntil: m.snoozeUntil && m.snoozeUntil.getTime() > Date.now() ? m.snoozeUntil : null,
     account,

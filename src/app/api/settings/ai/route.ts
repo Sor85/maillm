@@ -14,6 +14,7 @@ const patch = z.object({
   autoAnalyze: z.boolean().optional(),
   agentVision: z.boolean().optional(),
   language: z.string().trim().min(1).optional(),
+  translateLanguage: z.string().trim().min(1).optional(),
   retryFailed: z.boolean().optional(),
 })
 
