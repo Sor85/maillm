@@ -3,58 +3,30 @@
 import * as React from "react"
 import Link from "next/link"
 import { motion } from "motion/react"
-import { toast } from "sonner"
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts"
 import {
   IconArrowUpRight,
   IconBellRinging,
   IconCalendarDue,
-  IconCircleCheck,
   IconFlame,
   IconInbox,
   IconLayoutDashboard,
   IconMailOff,
-  IconRefresh,
   IconSpeakerphone,
-  IconSunrise,
   IconTrendingUp,
 } from "@tabler/icons-react"
 import { cn } from "cn"
-import { api } from "@/lib/fetcher"
-import { ago } from "@/lib/format"
-import { useLocalHour } from "@/hooks/use-client"
-import { useAccounts, useCategories, useDigest, useStats, type DashboardStats, type Digest } from "@/hooks/use-data"
+import { useAccounts, useCategories, useStats, type DashboardStats } from "@/hooks/use-data"
 import { AISpark, CategoryDot, Ring, Sparkline } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
-import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ActivePill } from "@/components/ui/active-pill"
 import { PageHeader } from "@/components/shell/page-header"
 import { AnalysisDialog } from "./analysis-dialog"
+import { BriefingCard } from "./briefing"
+import { Tile, fadeUp } from "./tile"
 import { Onboarding } from "./onboarding"
-
-const fadeUp = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-}
-
-function Tile({ className, delay = 0, ai, children }: { className?: string; delay?: number; ai?: boolean; children: React.ReactNode }) {
-  return (
-    <motion.section
-      {...fadeUp}
-      transition={{ type: "spring", stiffness: 260, damping: 30, delay }}
-      className={cn(
-        "relative overflow-hidden p-5",
-        ai ? "rounded-2xl ai-border shadow-[var(--panel-shadow)]" : "panel",
-        className
-      )}
-    >
-      {children}
-    </motion.section>
-  )
-}
 
 function TileTitle({ icon, children, extra }: { icon?: React.ReactNode; children: React.ReactNode; extra?: React.ReactNode }) {
   return (
@@ -65,219 +37,6 @@ function TileTitle({ icon, children, extra }: { icon?: React.ReactNode; children
     </div>
   )
 }
-
-function useGreeting() {
-  const hour = useLocalHour()
-  if (hour === null) return "你好"
-  if (hour < 6) return "夜深了"
-  if (hour < 11) return "早上好"
-  if (hour < 14) return "中午好"
-  if (hour < 18) return "下午好"
-  return "晚上好"
-}
-
-/* ---------------- AI 简报 ---------------- */
-
-const MOOD: Record<Digest["mood"], { label: string; color: string; value: number }> = {
-  calm: { label: "平静", color: "var(--status-good)", value: 0.28 },
-  busy: { label: "繁忙", color: "var(--status-warning)", value: 0.64 },
-  urgent: { label: "有急事", color: "var(--status-critical)", value: 0.95 },
-}
-
-const WINDOWS = [24, 48, 168]
-
-function DigestCard() {
-  const categories = useCategories()
-  const { data, isLoading, mutate } = useDigest()
-  const digest = data?.digest
-  const [manual, setManual] = React.useState(false)
-  const busy = manual || !!data?.generating
-  const [hours, setHours] = React.useState(48)
-  const greeting = useGreeting()
-
-  async function generate(h = hours) {
-    setManual(true)
-    try {
-      const next = await api<Digest>("/api/digest", { method: "POST", json: { hours: h } })
-      await mutate({ digest: next, generating: false }, { revalidate: false })
-    } catch (e) {
-      toast.error("简报生成失败", { description: (e as Error).message })
-    } finally {
-      setManual(false)
-    }
-  }
-
-  const mood = digest ? MOOD[digest.mood] : null
-
-  return (
-    <Tile ai className="col-span-full flex flex-col p-0 lg:col-span-2">
-      <div className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full opacity-[0.13] blur-3xl ai-glow" />
-      <div className="pointer-events-none absolute -bottom-28 left-10 size-56 rounded-full opacity-[0.08] blur-3xl ai-glow" />
-      <div className="relative flex items-start gap-4 px-6 pt-6">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
-            <IconSunrise className="size-4" stroke={1.75} />
-            {greeting} · AI 收件箱简报
-          </div>
-          {isLoading || (busy && !digest) ? (
-            <Skeleton className="h-8 w-3/4" />
-          ) : digest ? (
-            <h2 className="text-[22px] leading-[1.35] font-semibold tracking-tight text-balance">{digest.headline}</h2>
-          ) : (
-            <h2 className="text-[22px] leading-[1.35] font-semibold tracking-tight text-muted-foreground">
-              还没有简报。打开概览时自动生成，也可手动生成。
-            </h2>
-          )}
-        </div>
-        {mood && (
-          <div className="flex shrink-0 flex-col items-center gap-1">
-            <Ring value={mood.value} size={58} stroke={6} color={mood.color}>
-              <span className="text-[11px] font-semibold" style={{ color: mood.color }}>
-                {mood.label}
-              </span>
-            </Ring>
-          </div>
-        )}
-      </div>
-
-      <div className="relative grid flex-1 gap-4 px-6 pt-5 pb-5 md:grid-cols-[1.4fr_1fr]">
-        <div className="min-w-0">
-          <p className="mb-2 text-[11.5px] font-medium tracking-wide text-muted-foreground">值得关注</p>
-          {busy ? (
-            <div className="space-y-2">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-12 rounded-xl shimmer bg-muted/60" />
-              ))}
-            </div>
-          ) : digest?.highlights.length ? (
-            <ul className="space-y-1.5">
-              {digest.highlights.map((h, i) => (
-                <motion.li key={h.messageId} {...fadeUp} transition={{ delay: 0.05 * i }}>
-                  <Link
-                    href={`/inbox?id=${h.messageId}`}
-                    className="group flex items-center gap-3 rounded-xl bg-background/60 px-3 py-2 ring-1 ring-border/70 transition hover:bg-background hover:ring-border"
-                  >
-                    <span
-                      className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[12px] font-semibold text-white"
-                      style={{ background: categories.color(h.category) }}
-                    >
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-medium">{h.title}</span>
-                      <span className="block truncate text-[12px] text-muted-foreground">{h.reason}</span>
-                    </span>
-                    <IconArrowUpRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
-                  </Link>
-                </motion.li>
-              ))}
-            </ul>
-          ) : (
-            <div className="flex h-[132px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed text-[12.5px] text-muted-foreground">
-              <IconCircleCheck className="size-6 opacity-60" stroke={1.5} />
-              {digest ? "这段时间没有需要特别关注的邮件" : "简报会挑出需要关注的重要邮件"}
-            </div>
-          )}
-        </div>
-        <DigestBreakdown digest={busy ? undefined : digest} />
-      </div>
-
-      <div className="relative flex items-center gap-2 border-t border-border/70 bg-background/40 px-6 py-3">
-        <AISpark />
-        <span className="flex-1 truncate text-[12px] text-muted-foreground">
-          {busy ? "正在生成简报…" : digest ? `覆盖最近 ${digest.windowHours} 小时 · 生成于 ${ago(digest.generatedAt)}` : "基于每封邮件的 AI 分析结果汇总"}
-        </span>
-        <div className="flex rounded-lg bg-muted p-0.5">
-          {WINDOWS.map((h) => (
-            <button
-              key={h}
-              type="button"
-              onClick={() => setHours(h)}
-              className={cn(
-                "relative rounded-md px-2 py-0.5 text-[11.5px] font-medium text-muted-foreground transition-colors",
-                hours === h && "text-foreground"
-              )}
-            >
-              {hours === h && (
-                <ActivePill layoutId="digest-window" dep={hours} className="absolute inset-0 rounded-md bg-background shadow-sm" />
-              )}
-              <span className="relative">{h === 168 ? "7 天" : `${h} 小时`}</span>
-            </button>
-          ))}
-        </div>
-        <Button size="sm" onClick={() => generate()} disabled={busy} variant="ai">
-          <IconRefresh className={cn(busy && "animate-spin")} />
-          {digest ? "重新生成" : "生成简报"}
-        </Button>
-      </div>
-    </Tile>
-  )
-}
-
-/** 华夫格：10×5 共 50 格，每格代表 2%，按构成顺序着色；无数据时全部为底色。 */
-function Waffle({ parts, total }: { parts: { label: string; value: number; color: string }[]; total: number }) {
-  const cells: (string | null)[] = []
-  if (total) {
-    let acc = 0
-    for (const p of parts) {
-      const next = Math.round(((acc + p.value) / total) * 50)
-      for (let i = Math.round((acc / total) * 50); i < next; i++) cells.push(p.color)
-      acc += p.value
-    }
-  }
-  while (cells.length < 50) cells.push(null)
-  return (
-    <div className="my-4 grid grid-cols-10 gap-1" aria-hidden>
-      {cells.map((c, i) => (
-        <motion.span
-          key={i}
-          className="aspect-square rounded-[4px]"
-          style={{ background: c ?? "color-mix(in oklab, var(--foreground) 8%, transparent)" }}
-          initial={{ opacity: 0, scale: 0.5 }}
-          animate={{ opacity: c === "var(--series-other)" ? 0.5 : 1, scale: 1 }}
-          transition={{ delay: 0.008 * i, duration: 0.25 }}
-        />
-      ))}
-    </div>
-  )
-}
-
-/** 简报构成：分析的邮件按「重点 / 待浏览 / 可忽略」拆成一条堆叠条，下方图例给出具体数量。 */
-function DigestBreakdown({ digest }: { digest?: Digest | null }) {
-  const total = digest?.messageCount ?? 0
-  const focus = digest?.highlights.length ?? 0
-  const skip = Math.min(digest?.skippable ?? 0, Math.max(0, total - focus))
-  const rest = Math.max(0, total - focus - skip)
-  const parts = [
-    { label: "重点", value: focus, color: "var(--status-critical)" },
-    { label: "待浏览", value: rest, color: "var(--series-1)" },
-    { label: "可忽略", value: skip, color: "var(--series-other)" },
-  ]
-  return (
-    <div className="flex min-w-0 flex-col">
-      <p className="mb-2 text-[11.5px] font-medium tracking-wide text-muted-foreground">简报构成</p>
-      <div className="flex flex-1 flex-col rounded-xl bg-background/60 p-4 ring-1 ring-border/70">
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[30px] leading-9 font-semibold tracking-tight tabular-nums">{digest ? total : "—"}</span>
-          <span className="text-[12px] text-muted-foreground">封邮件已汇总</span>
-        </div>
-        <Waffle parts={parts} total={total} />
-        <ul className="mt-auto space-y-2">
-          {parts.map((p) => (
-            <li key={p.label} className="flex items-center gap-2 text-[12.5px]">
-              <span className="size-2 rounded-full" style={{ background: p.color }} />
-              <span className="flex-1 text-muted-foreground">{p.label}</span>
-              <span className="font-medium tabular-nums">{digest ? p.value : "—"}</span>
-              <span className="w-9 text-right text-[11.5px] text-muted-foreground tabular-nums">{total ? `${Math.round((p.value / total) * 100)}%` : ""}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  )
-}
-
-/* ---------------- KPI ---------------- */
 
 /** 十格刻度条：按比例点亮，用于「占比」类指标。 */
 function Segments({ value, color }: { value: number; color: string }) {
@@ -646,7 +405,7 @@ export function DashboardView() {
       />
       <ScrollArea className="min-h-0 flex-1">
         <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-3 px-6 pb-6 sm:grid-cols-2 lg:grid-cols-3">
-        <DigestCard />
+        <BriefingCard />
         <KpiColumn stats={stats} />
         <VolumeChart stats={stats} />
         <CategoryDonut stats={stats} />

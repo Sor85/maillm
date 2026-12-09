@@ -51,6 +51,7 @@ export async function sendPending(key: string): Promise<string> {
       text: p.text,
       inReplyTo: m.messageId,
       references: [m.references, m.messageId].filter(Boolean).join(" ") || null,
+      replyToId: m.id,
     })
     s.pending = null
     return `回复已发送至 ${p.to}。`

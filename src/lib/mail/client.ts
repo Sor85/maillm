@@ -273,6 +273,7 @@ export async function syncAccount(accountId: number) {
       }
       added += await insertRows(await backfillOlder(client, accountId, limit, box.exists))
       if (maxUid > 0) await backfillTrust(client, accountId, maxUid)
+      await refreshAttentionFlags(client, accountId)
 
       await db
         .update(accounts)
@@ -324,8 +325,8 @@ export async function syncAll(opts?: { due?: boolean }) {
   }))
 }
 
-/** 把本地的已读、星标状态写回 IMAP 服务器。 */
-export async function pushFlags(messageIds: number[], change: { seen?: boolean; flagged?: boolean }) {
+/** 把本地的已读、星标、已回复状态写回 IMAP 服务器。 */
+export async function pushFlags(messageIds: number[], change: { seen?: boolean; flagged?: boolean; answered?: boolean }) {
   await ready()
   const rows = await db.select().from(messages).where(inArray(messages.id, messageIds))
   const byAccount = Map.groupBy(rows, (r) => r.accountId)
@@ -341,6 +342,7 @@ export async function pushFlags(messageIds: number[], change: { seen?: boolean; 
         for (const [flag, value] of [
           ["\\Seen", change.seen],
           ["\\Flagged", change.flagged],
+          ["\\Answered", change.answered],
         ] as const) {
           if (value === undefined) continue
           if (value) await client.messageFlagsAdd(uids, [flag], { uid: true })
@@ -363,6 +365,8 @@ export interface OutgoingMail {
   text: string
   inReplyTo?: string | null
   references?: string | null
+  /** 被回复邮件的本地 id：发送成功后标记为已回复，需要关注的邮件随之算作已处理 */
+  replyToId?: number | null
 }
 
 export async function sendMail(accountId: number, mail: OutgoingMail) {
@@ -382,5 +386,46 @@ export async function sendMail(accountId: number, mail: OutgoingMail) {
   })
   // 发过信的地址视为往来联系人，之后来自这些地址的邮件可自动加载远程图片
   await addContacts(addressesIn([mail.to, mail.cc].join(","))).catch(() => {})
+  if (mail.replyToId) await markAnswered(mail.replyToId)
   return { messageId: info.messageId }
+}
+
+/** 回复成功后：本地标记已回复，需要关注且未处理的邮件记为已处理，并把 \Answered 标记写回服务器。 */
+async function markAnswered(id: number) {
+  const m = await db.query.messages.findFirst({ where: eq(messages.id, id), columns: { attention: true, doneAt: true } })
+  if (!m) return
+  await db
+    .update(messages)
+    .set({ answered: true, ...(m.attention && !m.doneAt ? { doneAt: new Date(), snoozeUntil: null } : {}) })
+    .where(eq(messages.id, id))
+  void pushFlags([id], { answered: true })
+}
+
+/**
+ * 增量同步只拉新邮件，已有邮件的标记不会更新。关注队列里未处理的邮件数量很少，
+ * 每次同步重新读取它们的 \Answered 标记，在其他客户端回复过的邮件随之记为已处理。
+ */
+async function refreshAttentionFlags(client: ImapFlow, accountId: number) {
+  const rows = await db
+    .select({ id: messages.id, uid: messages.uid })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.accountId, accountId),
+        eq(messages.mailbox, "INBOX"),
+        eq(messages.attention, true),
+        eq(messages.answered, false),
+        isNull(messages.doneAt),
+        gte(messages.date, new Date(Date.now() - 7 * 86_400_000))
+      )
+    )
+    .limit(BATCH_LIMIT)
+  if (!rows.length) return
+  const byUid = new Map(rows.map((r) => [r.uid, r.id]))
+  const answered: number[] = []
+  for await (const msg of client.fetch(rows.map((r) => r.uid).join(","), { uid: true, flags: true }, { uid: true })) {
+    const id = byUid.get(msg.uid)
+    if (id && msg.flags?.has("\\Answered")) answered.push(id)
+  }
+  if (answered.length) await db.update(messages).set({ answered: true, doneAt: new Date(), snoozeUntil: null }).where(inArray(messages.id, answered))
 }

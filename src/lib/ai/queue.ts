@@ -26,9 +26,11 @@ export async function analyzeOne(id: number) {
   await db.update(messages).set({ aiStatus: "running", aiError: null }).where(eq(messages.id, id))
   try {
     const a = await analyzeMessage(m)
+    // 分析前就已回复过的邮件（在其他客户端回复）直接算作已处理；重新分析不覆盖已有的处理状态
+    const done = a.attention && m.answered && !m.doneAt ? { doneAt: new Date() } : {}
     const [row] = await db
       .update(messages)
-      .set({ ...a, aiStatus: "done", analyzedAt: new Date() })
+      .set({ ...a, attentionReason: a.attention ? a.attentionReason : null, ...done, aiStatus: "done", analyzedAt: new Date() })
       .where(eq(messages.id, id))
       .returning()
     return row

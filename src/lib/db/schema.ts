@@ -102,6 +102,14 @@ export const messages = sqliteTable(
     importance: integer("importance"),
     isAd: integer("is_ad", { mode: "boolean" }),
     analyzedAt: integer("analyzed_at", { mode: "timestamp_ms" }),
+    /** AI 判断这封邮件需要用户关注（回复、确认、处理）；null 表示尚未判断（关注功能上线前分析的邮件） */
+    attention: integer("attention", { mode: "boolean" }),
+    /** 需要关注的原因，一句话，作为简报待办的正文 */
+    attentionReason: text("attention_reason"),
+    /** 关注事项已处理：回复后自动写入，或用户手动勾选；撤销时清空 */
+    doneAt: integer("done_at", { mode: "timestamp_ms" }),
+    /** 「稍后」推迟到的时间，到点后回到待处理 */
+    snoozeUntil: integer("snooze_until", { mode: "timestamp_ms" }),
     /**
      * 自动化规则处理状态：增量同步新到的邮件为 pending，处理后为 done。
      * 首次同步与 UIDVALIDITY 变化后的全量拉取不写 pending（null），历史邮件不触发规则。
@@ -114,6 +122,7 @@ export const messages = sqliteTable(
     index("messages_from").on(t.fromAddress),
     index("messages_ai_status").on(t.aiStatus),
     index("messages_automation_status").on(t.automationStatus),
+    index("messages_attention").on(t.attention),
   ]
 )
 

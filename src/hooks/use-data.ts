@@ -1,14 +1,14 @@
 "use client"
 
 import * as React from "react"
-import useSWR, { type SWRConfiguration } from "swr"
+import useSWR, { mutate as globalMutate, type SWRConfiguration } from "swr"
 import useSWRInfinite from "swr/infinite"
-import type { Digest, DigestState } from "@/lib/ai/digest"
+import type { AttentionAction, AttentionItem, AttentionQueue, AttentionStatus } from "@/lib/ai/attention"
 import type { AnalysisOverview } from "@/lib/ai/queue"
 import { DEFAULT_CATEGORIES, findCategory, slotColor, type Category } from "@/lib/categories"
 import type { Automation, Message, UnsubscribeJob, UnsubscribeMethod } from "@/lib/db/schema"
 import type { AccountSummary, DashboardStats, MessageListItem, Subscription } from "@/lib/queries"
-import { fetcher } from "@/lib/fetcher"
+import { api, fetcher } from "@/lib/fetcher"
 import type { RemoteImageMode, TrustReason } from "@/lib/mail/trust"
 
 /** JSON 传输后 Date 变为字符串。 */
@@ -38,11 +38,50 @@ export function useAnalysis(enabled: boolean) {
   })
 }
 
-/** 简报：服务端按需自动生成，生成期间加快轮询。 */
-export function useDigest() {
-  return useSWR<DigestState>("/api/digest", fetcher, {
-    refreshInterval: (d) => (d?.generating ? 2000 : 0),
+/** 简报待办：按邮件实时状态返回；存量补判期间加快轮询，平时定时刷新以便推迟到点的事项回到待处理。 */
+export function useAttention() {
+  return useSWR<AttentionQueue>("/api/attention", fetcher, {
+    refreshInterval: (d) => (d?.backfilling ? 2000 : 30_000),
   })
+}
+
+/** 「稍后」推迟到的时间：本地时区的明天早上 9 点；凌晨 6 点前推迟时取当天 9 点。 */
+export function nextMorning(now = new Date()) {
+  const d = new Date(now)
+  if (d.getHours() >= 6) d.setDate(d.getDate() + 1)
+  d.setHours(9, 0, 0, 0)
+  return d.getTime()
+}
+
+function patchItem(it: AttentionItem, a: AttentionAction): AttentionItem {
+  const now = Date.now()
+  switch (a.action) {
+    case "done":
+      return { ...it, status: "done", doneAt: now, snoozeUntil: null }
+    case "undo":
+      return { ...it, status: it.snoozeUntil && it.snoozeUntil > now ? "snoozed" : "open", doneAt: null }
+    case "snooze":
+      return { ...it, status: "snoozed", snoozeUntil: a.until, doneAt: null }
+    case "unsnooze":
+      return { ...it, status: it.doneAt ? "done" : "open", snoozeUntil: null }
+  }
+}
+
+/** 切换关注事项状态：先乐观更新简报列表，失败时回滚并抛出错误；同时刷新该邮件详情。 */
+export async function setAttention(id: number, a: AttentionAction) {
+  const apply = (q?: AttentionQueue) => (q ? { ...q, items: q.items.map((it) => (it.id === id ? patchItem(it, a) : it)) } : q)
+  try {
+    await globalMutate<AttentionQueue | undefined>(
+      "/api/attention",
+      async (q) => {
+        await api(`/api/attention/${id}`, { method: "PATCH", json: a })
+        return apply(q)
+      },
+      { optimisticData: (q) => apply(q), rollbackOnError: true, revalidate: true }
+    )
+  } finally {
+    void globalMutate(`/api/messages/${id}`)
+  }
 }
 
 export interface MessageFilter {
@@ -191,4 +230,4 @@ export function useAutomationSettings() {
   return useSWR<{ publicURL: string }>("/api/settings/automation", fetcher)
 }
 
-export type { AccountSummary, AnalysisOverview, DashboardStats, Digest, MessageListItem, Subscription }
+export type { AccountSummary, AnalysisOverview, AttentionAction, AttentionItem, AttentionStatus, DashboardStats, MessageListItem, Subscription }

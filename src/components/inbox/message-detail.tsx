@@ -4,12 +4,16 @@ import * as React from "react"
 import { AnimatePresence, motion } from "motion/react"
 import { toast } from "sonner"
 import {
+  IconAlertCircle,
   IconAlertTriangle,
   IconArrowBackUp,
   IconArrowRight,
   IconBuildingBank,
   IconBuildingCommunity,
   IconBuildingSkyscraper,
+  IconCheck,
+  IconCircleCheck,
+  IconClock,
   IconFlag,
   IconFlagFilled,
   IconMail,
@@ -27,7 +31,7 @@ import { SENDER_TYPES } from "@/lib/categories"
 import type { SenderType } from "@/lib/db/schema"
 import { api } from "@/lib/fetcher"
 import { fullTime } from "@/lib/format"
-import { useMessage, type MessageDetail } from "@/hooks/use-data"
+import { nextMorning, setAttention, useMessage, type AttentionAction, type MessageDetail } from "@/hooks/use-data"
 import { AISpark, CategoryBadge, ImportanceMeter } from "@/components/mail/indicators"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { JobStatusPill, MethodPipeline } from "@/components/unsubscribe/job-timeline"
@@ -245,6 +249,55 @@ function UnsubscribeCard({ m, onOpen }: { m: MessageDetail; onOpen: (jobId: numb
   )
 }
 
+/** 需要关注的邮件：显示 AI 给出的待办原因与处理状态，可在此标记已处理或推迟，状态与概览简报同步。 */
+function AttentionBar({ m, onChanged }: { m: MessageDetail; onChanged: () => void }) {
+  const done = !!m.doneAt
+  // 接口只返回未到期的推迟时间
+  const snoozed = !done && !!m.snoozeUntil
+  const color = done ? "var(--status-good)" : "var(--status-warning)"
+  async function act(a: AttentionAction) {
+    try {
+      await setAttention(m.id, a)
+      onChanged()
+    } catch (e) {
+      toast.error("操作失败", { description: (e as Error).message })
+    }
+  }
+  return (
+    <div
+      className="flex items-center gap-3 rounded-2xl px-4 py-2.5"
+      style={{ background: `color-mix(in oklab, ${color} 8%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${color} 28%, transparent)` }}
+    >
+      <span className="flex size-7 shrink-0 items-center justify-center rounded-lg" style={{ color, background: `color-mix(in oklab, ${color} 16%, transparent)` }}>
+        {done ? <IconCircleCheck className="size-4" stroke={2} /> : snoozed ? <IconClock className="size-4" stroke={2} /> : <IconAlertCircle className="size-4" stroke={2} />}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className={cn("truncate text-[13px] font-medium", done && "text-muted-foreground line-through decoration-foreground/30")}>{m.attentionReason || "需要处理"}</div>
+        <div className="text-[11.5px] text-muted-foreground">
+          {done ? (m.answered ? "已回复，已从简报待办中移除" : "已处理，已从简报待办中移除") : snoozed ? "已推迟到明天早上 9:00" : "简报待办 · 回复后自动完成"}
+        </div>
+      </div>
+      {done ? (
+        <Button size="sm" variant="ghost" onClick={() => act({ action: "undo" })}>
+          <IconArrowBackUp />
+          撤销
+        </Button>
+      ) : (
+        <>
+          <Button size="sm" variant="ghost" onClick={() => act(snoozed ? { action: "unsnooze" } : { action: "snooze", until: nextMorning() })}>
+            {snoozed ? <IconArrowBackUp /> : <IconClock />}
+            {snoozed ? "取消推迟" : "稍后"}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => act({ action: "done" })}>
+            <IconCheck />
+            标记已处理
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
+
 export function MessageDetailPane({
   id,
   replyOpen,
@@ -354,6 +407,7 @@ export function MessageDetailPane({
             </div>
           </div>
 
+          {m.attention && !m.isAd && <AttentionBar m={m} onChanged={onChanged} />}
           <SourceTrace m={m} onSender={onSender && (() => onSender(m.fromAddress))} />
           <InsightCard m={m} onRefresh={() => void mutate().then(onChanged)} />
           {m.unsubscribeMethods.length > 0 && <UnsubscribeCard m={m} onOpen={openSheet} />}

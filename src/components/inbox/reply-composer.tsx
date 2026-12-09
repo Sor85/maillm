@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
+import { mutate } from "swr"
 import {
   IconBolt,
   IconBriefcase,
@@ -99,9 +100,13 @@ export function ReplyComposer({ message, onClose, onSent }: { message: MessageDe
           text,
           inReplyTo: message.messageId,
           references: refs || null,
+          replyToId: message.id,
         },
       })
       toast.success("回复已发送", { description: `${message.account.email} → ${to}` })
+      // 回复后原邮件标记为已回复，需要关注的邮件随之从简报待办中移除
+      void mutate(`/api/messages/${message.id}`)
+      void mutate("/api/attention")
       onSent()
     } catch (e) {
       toast.error("发送失败", { description: (e as Error).message })

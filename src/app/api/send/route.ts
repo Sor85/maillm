@@ -10,6 +10,7 @@ const body = z.object({
   text: z.string().min(1),
   inReplyTo: z.string().nullable().optional(),
   references: z.string().nullable().optional(),
+  replyToId: z.number().int().nullable().optional(),
 })
 
 export const POST = handle(async (req: Request) => {
