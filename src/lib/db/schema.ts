@@ -87,8 +87,12 @@ export const messages = sqliteTable(
     /** 收件服务器的发件域名认证结论；null 表示尚未读取 Authentication-Results */
     senderAuth: text("sender_auth", { enum: ["pass", "fail", "none"] }),
 
+    /**
+     * AI 分析状态：pending 进入后台队列自动分析；idle 为首次同步与补拉的历史邮件，不自动分析，
+     * 由用户在邮件详情或分析弹窗中手动触发。
+     */
     aiStatus: text("ai_status", {
-      enum: ["pending", "running", "done", "error"],
+      enum: ["idle", "pending", "running", "done", "error"],
     })
       .notNull()
       .default("pending"),

@@ -104,9 +104,10 @@ export function enqueueAnalysis(opts?: { manual?: boolean }) {
   })()
 }
 
-export async function resetForReanalysis(ids?: number[], opts?: { manual?: boolean }) {
+/** 把失败邮件（history 为 true 时改为未分析的历史邮件）或指定邮件恢复为待分析并触发队列。 */
+export async function resetForReanalysis(ids?: number[], opts?: { manual?: boolean; history?: boolean }) {
   await ready()
-  const where = ids?.length ? inArray(messages.id, ids) : eq(messages.aiStatus, "error")
+  const where = ids?.length ? inArray(messages.id, ids) : eq(messages.aiStatus, opts?.history ? "idle" : "error")
   await db.update(messages).set({ aiStatus: "pending", aiError: null }).where(where)
   enqueueAnalysis(opts)
 }
@@ -116,7 +117,7 @@ export async function analysisOverview() {
   await ready()
   const s = await getAISettings()
   const rows = await db.select({ status: messages.aiStatus, n: count() }).from(messages).groupBy(messages.aiStatus)
-  const counts = { pending: 0, running: 0, done: 0, error: 0 }
+  const counts = { idle: 0, pending: 0, running: 0, done: 0, error: 0 }
   for (const r of rows) counts[r.status] = r.n
   const errors = await db
     .select({ error: messages.aiError, n: count() })
@@ -127,6 +128,7 @@ export async function analysisOverview() {
     .limit(5)
   return {
     counts,
+    // 历史邮件（idle）不自动分析，不计入进度
     total: counts.pending + counts.running + counts.done + counts.error,
     queue: { ...queueState(), manual: state.manual },
     errors: errors.map((e) => ({ error: e.error || "未知错误", n: e.n })),

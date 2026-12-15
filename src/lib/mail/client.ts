@@ -175,6 +175,8 @@ function toRow(accountId: number, uid: number, flags: Set<string> | undefined, p
   }
 }
 
+type SyncRow = ReturnType<typeof toRow> & { automationStatus?: "pending" | null; aiStatus: "pending" | "idle" }
+
 const globalSync = globalThis as unknown as { __maillmSyncing?: Set<number>; __maillmBackfilled?: Map<number, number> }
 const syncing = (globalSync.__maillmSyncing ??= new Set())
 // 账户 id → 已补齐的同步数量；进程重启后重新检查一次
@@ -182,7 +184,7 @@ const backfilled = (globalSync.__maillmBackfilled ??= new Map())
 
 /**
  * 补拉更早的邮件，使本地覆盖服务器上最近 limit 封：首次同步只取最新一批，同步数量调大后也靠这里补齐。
- * 每次同步最多补 BATCH_LIMIT 封，先补较新的；补到的历史邮件不进入自动化规则。
+ * 每次同步最多补 BATCH_LIMIT 封，先补较新的；补到的历史邮件不进入自动化规则，也不自动生成摘要。
  */
 async function backfillOlder(client: ImapFlow, accountId: number, limit: number, exists: number) {
   if (exists === 0 || backfilled.get(accountId) === limit) return []
@@ -198,12 +200,12 @@ async function backfillOlder(client: ImapFlow, accountId: number, limit: number,
   )
   const missing = uids.filter((u) => !have.has(u)).sort((a, b) => b - a)
   const batch = missing.slice(0, BATCH_LIMIT)
-  const rows: ReturnType<typeof toRow>[] = []
+  const rows: SyncRow[] = []
   if (batch.length) {
     for await (const msg of client.fetch(batch.join(","), { uid: true, flags: true, internalDate: true, source: true }, { uid: true })) {
       if (!msg.source) continue
       const parsed = await simpleParser(msg.source, { skipImageLinks: true })
-      rows.push(toRow(accountId, msg.uid, msg.flags, parsed, msg.internalDate ? new Date(msg.internalDate) : undefined))
+      rows.push({ ...toRow(accountId, msg.uid, msg.flags, parsed, msg.internalDate ? new Date(msg.internalDate) : undefined), aiStatus: "idle" as const })
     }
   }
   if (missing.length <= BATCH_LIMIT) backfilled.set(accountId, limit)
@@ -254,7 +256,7 @@ export async function syncAccount(accountId: number) {
 
       let maxUid = lastUid
       if (range) {
-        const rows: (ReturnType<typeof toRow> & { automationStatus: "pending" | null })[] = []
+        const rows: SyncRow[] = []
         for await (const msg of client.fetch(
           range,
           { uid: true, flags: true, internalDate: true, source: true },
@@ -265,8 +267,13 @@ export async function syncAccount(accountId: number) {
           maxUid = Math.max(maxUid, msg.uid)
           const parsed = await simpleParser(msg.source, { skipImageLinks: true })
           const internal = msg.internalDate ? new Date(msg.internalDate) : undefined
-          // 只有增量同步到的新邮件进入自动化规则，首次同步的历史邮件不触发
-          rows.push({ ...toRow(accountId, msg.uid, msg.flags, parsed, internal), automationStatus: lastUid > 0 ? ("pending" as const) : null })
+          // 只有增量同步到的新邮件进入自动化规则并自动生成摘要，首次同步的历史邮件不触发
+          const incremental = lastUid > 0
+          rows.push({
+            ...toRow(accountId, msg.uid, msg.flags, parsed, internal),
+            automationStatus: incremental ? ("pending" as const) : null,
+            aiStatus: incremental ? ("pending" as const) : ("idle" as const),
+          })
           if (rows.length >= BATCH_LIMIT) break
         }
         added += await insertRows(rows)
@@ -298,7 +305,7 @@ export async function syncAccount(accountId: number) {
   return { added, skipped: false }
 }
 
-async function insertRows(rows: (ReturnType<typeof toRow> & { automationStatus?: "pending" | null })[]) {
+async function insertRows(rows: SyncRow[]) {
   let added = 0
   for (let i = 0; i < rows.length; i += 50) {
     const res = await db.insert(messages).values(rows.slice(i, i + 50)).onConflictDoNothing().returning({ id: messages.id })

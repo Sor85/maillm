@@ -154,14 +154,16 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
             </span>
           </>
         )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="ghost" size="icon-xs" className={cn(m.aiStatus !== "done" && "ml-auto")} onClick={reanalyze} disabled={running} aria-label="重新分析">
-              <IconRefresh className={cn(running && "animate-spin")} />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>重新分析</TooltipContent>
-        </Tooltip>
+        {m.aiStatus !== "idle" && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="ghost" size="icon-xs" className={cn(m.aiStatus !== "done" && "ml-auto")} onClick={reanalyze} disabled={running} aria-label="重新分析">
+                <IconRefresh className={cn(running && "animate-spin")} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>重新分析</TooltipContent>
+          </Tooltip>
+        )}
       </div>
 
       {running ? (
@@ -169,6 +171,14 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
           <div className="h-3.5 w-11/12 rounded-full bg-muted shimmer" />
           <div className="h-3.5 w-3/4 rounded-full bg-muted shimmer" />
           <div className="h-3.5 w-1/2 rounded-full bg-muted shimmer" />
+        </div>
+      ) : m.aiStatus === "idle" ? (
+        <div className="relative flex items-center gap-3 text-[12.5px]">
+          <p className="min-w-0 flex-1 text-muted-foreground">首次同步的历史邮件不自动生成摘要。</p>
+          <Button variant="ai" size="xs" onClick={reanalyze}>
+            <AISpark className="size-3.5" />
+            生成摘要
+          </Button>
         </div>
       ) : m.aiStatus === "error" ? (
         <div className="relative flex items-start gap-2 text-[12.5px]">

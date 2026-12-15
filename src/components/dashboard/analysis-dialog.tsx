@@ -23,14 +23,17 @@ const STATUS: { key: keyof AnalysisOverview["counts"]; label: string; color: str
 /** 概览页 AI 分析详情：各状态数量、本轮进度、失败原因，以及手动继续分析与重试失败。 */
 export function AnalysisDialog({ open, onOpenChange, onChanged }: { open: boolean; onOpenChange: (open: boolean) => void; onChanged?: () => void }) {
   const { data, mutate } = useAnalysis(open)
-  const [busy, setBusy] = React.useState<null | "continue" | "retry">(null)
+  const [busy, setBusy] = React.useState<null | "continue" | "retry" | "history">(null)
 
-  async function run(retryFailed: boolean) {
-    setBusy(retryFailed ? "retry" : "continue")
+  const DONE_TEXT = { continue: "已开始分析待分析邮件", retry: "失败邮件已重新加入分析队列", history: "历史邮件已加入分析队列" }
+
+  async function run(kind: "continue" | "retry" | "history") {
+    setBusy(kind)
     try {
-      await mutate(await api<AnalysisOverview>("/api/analysis", { method: "POST", json: { retryFailed } }), { revalidate: false })
+      const json = { retryFailed: kind === "retry", history: kind === "history" }
+      await mutate(await api<AnalysisOverview>("/api/analysis", { method: "POST", json }), { revalidate: false })
       onChanged?.()
-      toast.success(retryFailed ? "失败邮件已重新加入分析队列" : "已开始分析待分析邮件")
+      toast.success(DONE_TEXT[kind])
     } catch (e) {
       toast.error((e as Error).message)
     } finally {
@@ -51,7 +54,7 @@ export function AnalysisDialog({ open, onOpenChange, onChanged }: { open: boolea
             <AISpark className="size-4" />
             AI 分析
           </DialogTitle>
-          <DialogDescription>每封邮件生成摘要与要点、识别来源、分类并判断是否为广告。</DialogDescription>
+          <DialogDescription>为新收到的邮件生成摘要与要点、识别来源、分类并判断是否为广告。</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 px-5 pb-5">
@@ -111,6 +114,18 @@ export function AnalysisDialog({ open, onOpenChange, onChanged }: { open: boolea
                 </div>
               </div>
 
+              {c.idle > 0 && (
+                <div className="flex items-center gap-2.5 rounded-xl bg-muted/40 px-3 py-2 text-[12px] ring-1 ring-border/60">
+                  <span className="min-w-0 flex-1 text-muted-foreground">
+                    另有 <span className="font-medium text-foreground tabular-nums">{c.idle}</span> 封首次同步的历史邮件未分析，历史邮件不自动生成摘要
+                  </span>
+                  <Button type="button" variant="outline" size="xs" onClick={() => run("history")} disabled={!!busy || !data.configured || q.running}>
+                    {busy === "history" ? <IconLoader2 className="animate-spin" /> : <IconPlayerPlay />}
+                    分析历史邮件
+                  </Button>
+                </div>
+              )}
+
               {data.errors.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="text-[11.5px] font-medium tracking-wide text-muted-foreground">失败原因</div>
@@ -165,12 +180,12 @@ export function AnalysisDialog({ open, onOpenChange, onChanged }: { open: boolea
         <div className="flex items-center gap-2 border-t bg-muted/40 px-5 py-3">
           <span className="mr-auto min-w-0 truncate text-[11.5px] text-muted-foreground">手动分析不受自动分析开关限制</span>
           {!!c?.error && (
-            <Button type="button" variant="outline" size="sm" onClick={() => run(true)} disabled={!!busy || !data?.configured}>
+            <Button type="button" variant="outline" size="sm" onClick={() => run("retry")} disabled={!!busy || !data?.configured}>
               {busy === "retry" ? <IconLoader2 className="animate-spin" /> : <IconRefresh />}
               重试失败 {c.error} 封
             </Button>
           )}
-          <Button type="button" variant="ai" size="sm" onClick={() => run(false)} disabled={!!busy || !data?.configured || !c?.pending || q?.running}>
+          <Button type="button" variant="ai" size="sm" onClick={() => run("continue")} disabled={!!busy || !data?.configured || !c?.pending || q?.running}>
             {busy === "continue" || q?.running ? <IconLoader2 className="animate-spin" /> : <IconPlayerPlay />}
             {q?.running ? "分析中" : c?.pending ? `继续分析 ${c.pending} 封` : "没有待分析邮件"}
           </Button>
