@@ -193,19 +193,7 @@ function InsightCard({ m, onRefresh }: { m: MessageDetail; onRefresh: () => void
           </div>
         </div>
       ) : (
-        <div className="relative space-y-3">
-          <p className="text-[14px] leading-6 font-medium">{m.summary}</p>
-          {!!m.keyPoints?.length && (
-            <ul className="grid gap-1.5 sm:grid-cols-2">
-              {m.keyPoints.map((k, i) => (
-                <li key={i} className="flex items-start gap-2 rounded-lg bg-card/70 px-2.5 py-1.5 text-[12.5px] leading-5 ring-1 ring-border/60">
-                  <span className="mt-[7px] size-1.5 shrink-0 rounded-full bg-[var(--ai)]" />
-                  {k}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <p className="relative text-[14px] leading-6 font-medium">{m.summary}</p>
       )}
     </div>
   )
