@@ -14,7 +14,7 @@ import {
 } from "@tabler/icons-react"
 import { cn } from "cn"
 import { api } from "@/lib/fetcher"
-import { useAccounts, useMessages, type MessageFilter } from "@/hooks/use-data"
+import { markSeenLocally, useAccounts, useMessages, type MessageFilter } from "@/hooks/use-data"
 import { Button } from "@/components/ui/button"
 import { Kbd } from "@/components/ui/kbd"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -151,10 +151,7 @@ export function InboxView() {
     const item = items.find((m) => m.id === selectedId)
     if (!item || item.seen) return
     marked.current.add(selectedId)
-    void mutate(
-      (pgs) => pgs?.map((pg) => ({ ...pg, items: pg.items.map((m) => (m.id === selectedId ? { ...m, seen: true } : m)) })),
-      { revalidate: false }
-    )
+    markSeenLocally(item, mutate)
     void api(`/api/messages/${selectedId}`, { method: "PATCH", json: { seen: true } }).then(() => {
       void globalMutate("/api/accounts")
       void globalMutate(`/api/messages/${selectedId}`)

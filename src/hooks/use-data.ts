@@ -108,6 +108,26 @@ function filterQuery(f: MessageFilter) {
   return p
 }
 
+/** 打开邮件即标为已读：立即更新列表项、分类未读数和账户未读数，不等待接口返回或轮询。 */
+export function markSeenLocally(item: ListItem, mutatePages: (fn: (pages?: MessagePage[]) => MessagePage[] | undefined, opts: { revalidate: false }) => unknown) {
+  if (item.seen) return
+  const category = item.category ?? "other"
+  void mutatePages(
+    (pages) =>
+      pages?.map((pg) => ({
+        ...pg,
+        items: pg.items.map((m) => (m.id === item.id ? { ...m, seen: true } : m)),
+        counts: pg.counts?.map((c) => (c.category === category ? { ...c, unread: Math.max(0, c.unread - 1) } : c)) ?? null,
+      })),
+    { revalidate: false }
+  )
+  void globalMutate<Serialized<AccountSummary>[]>(
+    "/api/accounts",
+    (list) => list?.map((a) => (a.id === item.accountId ? { ...a, unread: Math.max(0, a.unread - 1) } : a)),
+    { revalidate: false }
+  )
+}
+
 export function useMessages(filter: MessageFilter) {
   return useSWRInfinite<MessagePage>(
     (index, prev: MessagePage | null) => {

@@ -6,7 +6,7 @@ import { mutate as globalMutate } from "swr"
 import { IconArrowLeft, IconArrowUpRight, IconInbox } from "@tabler/icons-react"
 import { cn } from "cn"
 import { api } from "@/lib/fetcher"
-import { useAccounts, useMessages, type Subscription } from "@/hooks/use-data"
+import { markSeenLocally, useAccounts, useMessages, type Subscription } from "@/hooks/use-data"
 import { SenderAvatar } from "@/components/mail/sender-avatar"
 import { MessageList } from "@/components/inbox/message-list"
 import { MessageDetailPane } from "@/components/inbox/message-detail"
@@ -45,10 +45,7 @@ function Body({ sub, onChanged }: { sub: Subscription; onChanged?: () => void })
     const item = items.find((m) => m.id === selectedId)
     if (!item || item.seen) return
     marked.current.add(selectedId)
-    void mutate(
-      (pgs) => pgs?.map((pg) => ({ ...pg, items: pg.items.map((m) => (m.id === selectedId ? { ...m, seen: true } : m)) })),
-      { revalidate: false }
-    )
+    markSeenLocally(item, mutate)
     void api(`/api/messages/${selectedId}`, { method: "PATCH", json: { seen: true } }).then(() => {
       void globalMutate("/api/accounts")
       void globalMutate(`/api/messages/${selectedId}`)
