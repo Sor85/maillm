@@ -56,8 +56,10 @@ function buildDoc(html: string | null, text: string | null, allowRemote: boolean
 <base target="_blank">
 <style>
   html,body{margin:0;padding:0;background:#fff;color:#1f2328;}
-  body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:20px;overflow-wrap:anywhere;}
-  img{max-width:100%;height:auto;}
+  /* 用 break-word 而非 anywhere：anywhere 会把可断行位置计入最小宽度，表格列被压到一个字宽 */
+  body{font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding:20px;overflow-wrap:break-word;}
+  /* 百分比上限会让表格单元格里的图片按 0 宽参与列宽计算而被压缩，改按视口宽度（扣除 body 内边距）限制 */
+  img{max-width:calc(100vw - 40px);height:auto;}
   table{max-width:100%!important;}
   .plain{white-space:pre-wrap;}
   .plain p{margin:0;}
