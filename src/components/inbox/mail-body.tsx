@@ -14,9 +14,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
-const BLOCKED_CSP =
-  "default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'; font-src data:; media-src 'none'; form-action 'none'"
-const OPEN_CSP = "default-src 'none'; img-src * data: cid:; style-src * 'unsafe-inline'; font-src * data:; form-action 'none'"
+// 内嵌图片改写为本站接口地址，两种策略都放行本站来源
+const csp = (origin: string, allowRemote: boolean) =>
+  allowRemote
+    ? `default-src 'none'; img-src * data:; style-src * 'unsafe-inline'; font-src * data:; form-action 'none'`
+    : `default-src 'none'; img-src data: ${origin}; style-src 'unsafe-inline'; font-src data:; media-src 'none'; form-action 'none'`
 
 const AMBER_BUTTON = "border-amber-900/20 bg-white text-amber-900 hover:bg-amber-100"
 
@@ -28,12 +30,29 @@ function linkify(s: string) {
   return s.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1">$1</a>')
 }
 
-function buildDoc(html: string | null, text: string | null, allowRemote: boolean) {
+function decodeCid(cid: string) {
+  try {
+    return decodeURIComponent(cid)
+  } catch {
+    return cid
+  }
+}
+
+/** 正文里的 `cid:` 引用指向邮件自带的内嵌图片，iframe 无法直接解析，改写为按需读取图片的接口地址。 */
+function inlineCids(html: string, base: string) {
+  return html.replace(
+    /(\b(?:src|background)\s*=\s*["']?|url\(\s*(?:&quot;|["'])?)cid:([^"'\s>)&]+)/gi,
+    (_, prefix: string, cid: string) => `${prefix}${base}?cid=${encodeURIComponent(decodeCid(cid))}`
+  )
+}
+
+function buildDoc(html: string | null, text: string | null, allowRemote: boolean, messageId: number) {
+  const origin = typeof window === "undefined" ? "" : window.location.origin
   // 纯文本按空行分段，翻译时逐段切分、逐段显示
   const paragraphs = (text ?? "").replace(/\r\n?/g, "\n").split(/\n[ \t]*\n+/).map((p) => p.replace(/^\n+|\n+$/g, "")).filter(Boolean)
-  const body = html ?? `<div class="plain">${paragraphs.map((p) => `<p>${linkify(escapeHtml(p))}</p>`).join("")}</div>`
+  const body = html ? inlineCids(html, `${origin}/api/messages/${messageId}/inline`) : `<div class="plain">${paragraphs.map((p) => `<p>${linkify(escapeHtml(p))}</p>`).join("")}</div>`
   return `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${allowRemote ? OPEN_CSP : BLOCKED_CSP}">
+<meta http-equiv="Content-Security-Policy" content="${csp(origin, allowRemote)}">
 <base target="_blank">
 <style>
   html,body{margin:0;padding:0;background:#fff;color:#1f2328;}
@@ -54,6 +73,7 @@ function buildDoc(html: string | null, text: string | null, allowRemote: boolean
  * 显示远程图片会重建文档，届时再次回调。
  */
 export function MailBody({
+  messageId,
   html,
   text,
   sender,
@@ -62,6 +82,7 @@ export function MailBody({
   onDocument,
   banner,
 }: {
+  messageId: number
   html: string | null
   text: string | null
   sender: string
@@ -78,7 +99,7 @@ export function MailBody({
   const domain = sender.split("@")[1]
   const [height, setHeight] = React.useState(240)
   const remoteCount = React.useMemo(() => (html ? (html.match(/<img[^>]+src=["']?https?:/gi) ?? []).length : 0), [html])
-  const doc = React.useMemo(() => buildDoc(html, text, allowRemote), [html, text, allowRemote])
+  const doc = React.useMemo(() => buildDoc(html, text, allowRemote, messageId), [html, text, allowRemote, messageId])
   const documentReady = React.useEffectEvent((d: Document) => onDocument?.(d))
 
   React.useEffect(() => {

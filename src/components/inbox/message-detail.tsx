@@ -417,6 +417,7 @@ export function MessageDetailPane({
           <InsightCard m={m} onRefresh={() => void mutate().then(onChanged)} />
           {m.unsubscribeMethods.length > 0 && <UnsubscribeCard m={m} onOpen={openSheet} />}
           <MailBody
+            messageId={m.id}
             html={m.html}
             text={m.text ?? m.snippet}
             sender={m.fromAddress}
